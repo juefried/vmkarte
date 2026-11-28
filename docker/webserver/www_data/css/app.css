@@ -62,8 +62,16 @@ body { max-width: initial; margin: 0; padding: 0; }
 .member-avatar	{ flex: 0 0 36px; width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
 .member-title	{ min-width: 0; }
 
-/* BRouter route link in popups */
-.brouter-link	{ display: inline-block; margin-left: 2px; vertical-align: middle; }
+/* popup links: no permanent underline; text links show it on hover/focus */
+.leaflet-popup-content a	{ text-decoration: none; }
+.leaflet-popup-content a:not(.geo-link):not(.brouter-link):hover,
+.leaflet-popup-content a:not(.geo-link):not(.brouter-link):focus-visible	{ text-decoration: underline; }
+
+/* icon links in popups (geo and BRouter) */
+.geo-link, .brouter-link	{ display: inline-block; padding: 0 2px; border-radius: 3px; vertical-align: middle; }
+.brouter-link	{ margin-left: 2px; }
+.geo-link:hover, .geo-link:focus-visible,
+.brouter-link:hover, .brouter-link:focus-visible	{ background: rgba(21, 101, 192, 0.12); }
 .brouter-link svg	{ width: 15px; height: 15px; vertical-align: -2px; }
 
 /* profile data timestamp in popups */

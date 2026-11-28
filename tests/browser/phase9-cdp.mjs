@@ -526,8 +526,8 @@ async function main() {
 	await waitFor(`caches.keys().then(keys => keys.some(key => key.startsWith('vmkarte-')))`, 'app shell cache');
 	assert.equal(await cacheContains('/app-version.json'), false);
 	const serviceWorkerSource = await (await fetch(ORIGIN + '/service-worker.js')).text();
-	assert.ok(serviceWorkerSource.includes("const CACHE_NAME = 'vmkarte-shell-v27';"));
-	check.pass('Service Worker installiert, Cache ist v27 und app-version.json bleibt network-only');
+	assert.ok(serviceWorkerSource.includes("const CACHE_NAME = 'vmkarte-shell-v28';"));
+	check.pass('Service Worker installiert, Cache ist v28 und app-version.json bleibt network-only');
 
 	// 3. ?dev=1 disables the service worker, removes caches and skips the version check.
 	appVersion = { version: '9.9.9', buildDate: '2026-11-07T10:00:00Z' };
@@ -608,10 +608,16 @@ async function main() {
 	assert.equal(await evaluate(`document.querySelector('.leaflet-popup-content a[href^="karte.html?other="]').getAttribute('target')`), null);
 	assert.equal(await evaluate(`document.querySelector('.leaflet-popup-content a[href^="geo:"]').getAttribute('target')`), null);
 	const brouterSelector = '.leaflet-popup-content a.brouter-link';
-	assert.equal(await evaluate(`Boolean(document.querySelector(${JSON.stringify(brouterSelector)}))`), false);
-	check.pass('Forenprofil-Links öffnen in einem neuen Tab; Hashtag- und geo-Links bleiben im selben Tab; ohne Standort kein BRouter-Link');
+	assert.equal(await evaluate(`Boolean(document.querySelector(${JSON.stringify(brouterSelector)}))`), true);
+	assert.equal(await evaluate(`document.querySelector(${JSON.stringify(brouterSelector)}).target`), '_blank');
+	assert.equal(await evaluate(`document.querySelector(${JSON.stringify(brouterSelector)}).relList.contains('noopener')`), true);
+	assert.equal(await evaluate(`document.querySelector(${JSON.stringify(brouterSelector)}).href.startsWith('https://brouter.de/brouter-web/#')`), true);
+	assert.equal(await evaluate(`document.querySelector(${JSON.stringify(brouterSelector)}).href.includes('lonlats=')`), true);
+	assert.equal(await evaluate(`document.querySelector(${JSON.stringify(brouterSelector)}).href.includes('|')`), false);
+	assert.equal(await evaluate(`document.querySelector(${JSON.stringify(brouterSelector)}).getAttribute('aria-label').includes('bestimmt den Standort')`), true);
+	check.pass('Forenprofil-Links öffnen in einem neuen Tab; Hashtag- und geo-Links bleiben im selben Tab; BRouter-Link erscheint auch ohne Standort');
 
-	// 7a. After determining the location, the popup shows the BRouter link with the location as start.
+	// 7a. After determining the location, the link gets the location as start.
 	await openFixture(locationMembers, 'other=%23loc');
 	await evaluate(`(() => {
 		const proto = Object.getPrototypeOf(navigator.geolocation);
@@ -622,14 +628,36 @@ async function main() {
 	await evaluate(`document.getElementById('location_button').click()`);
 	await waitFor(`document.querySelector('.location-marker') !== null`, 'location marker');
 	await openMarkerPopup();
-	assert.equal(await evaluate(`Boolean(document.querySelector(${JSON.stringify(brouterSelector)}))`), true);
-	assert.equal(await evaluate(`document.querySelector(${JSON.stringify(brouterSelector)}).target`), '_blank');
-	assert.equal(await evaluate(`document.querySelector(${JSON.stringify(brouterSelector)}).relList.contains('noopener')`), true);
-	assert.equal(await evaluate(`document.querySelector(${JSON.stringify(brouterSelector)}).href.startsWith('https://brouter.de/brouter-web/#')`), true);
 	assert.equal(await evaluate(`document.querySelector(${JSON.stringify(brouterSelector)}).href.includes('lonlats=13.4,52.5|13.41,52.51')`), true);
 	assert.equal(await evaluate(`document.querySelector(${JSON.stringify(brouterSelector)}).href.includes('profile=vm-forum-velomobil-schnell')`), true);
 	assert.equal(await evaluate(`Boolean(document.querySelector(${JSON.stringify(brouterSelector + ' svg')}))`), true);
-	check.pass('Nach Standortbestimmung erscheint der BRouter-Link in einem neuen Tab mit Startpunkt');
+	check.pass('Nach Standortbestimmung enthält der BRouter-Link den Startpunkt');
+
+	// 7b. Clicking the link without a location determines it first, then opens the route.
+	await openFixture(locationMembers, 'other=%23loc');
+	await evaluate(`(() => {
+		window.__openedUrls = [];
+		window.__geoCallCount = 0;
+		window.open = url => {
+			window.__openedUrls.push(url);
+			return {
+				opener: null,
+				closed: false,
+				location: { replace(value) { window.__openedUrls.push(value); } },
+			};
+		};
+		const proto = Object.getPrototypeOf(navigator.geolocation);
+		proto.getCurrentPosition = success => {
+			window.__geoCallCount += 1;
+			success({ coords: { latitude: 52.5, longitude: 13.4, accuracy: 25 } });
+		};
+	})()`);
+	await openMarkerPopup();
+	await evaluate(`document.querySelector(${JSON.stringify(brouterSelector)}).click()`);
+	await waitFor(`window.__openedUrls.some(url => url.includes('lonlats=13.4,52.5|13.41,52.51'))`, 'route opened with start after location');
+	assert.equal(await evaluate(`window.__geoCallCount >= 1`), true);
+	assert.equal(await evaluate(`document.querySelector('.location-marker') !== null`), true);
+	check.pass('Klick auf den BRouter-Link bestimmt die Position und öffnet die Route mit Startpunkt');
 
 	// 8. A single small cluster opens automatically; a map click closes it.
 	await openFixture(singleClusterMembers, 'other=%23single');

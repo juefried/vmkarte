@@ -59,7 +59,7 @@ var suppress_map_state_save_until = 0;
 var last_location = null;
 var location_layer;
 var location_button;
-var location_request_in_progress = false;
+var location_request_promise = null;
 
 let members = [];
 let dataStatus = null;
@@ -557,26 +557,71 @@ function hide_broken_avatar(popup) {
 		image.addEventListener('error', remove, { once: true });
 }
 
-// Open BRouter with the session location as start, in case the location changed
-// after the popup was built. The link itself is only shown when a location exists.
-function handle_brouter_click(event) {
+function open_in_new_tab(url) {
+	const win = window.open(url, '_blank');
+	if (win)
+		win.opener = null;
+	return win;
+}
+
+// Always ensure a start location, then open BRouter with it.
+async function handle_brouter_click(event) {
 	const target = event.target;
 	if (!target || typeof target.closest !== 'function')
 		return;
 
 	const link = target.closest('a[data-brouter-lat]');
-	if (!link || !last_location)
-		return;
-
-	const url = buildBrouterUrl({
-		start: { lat: last_location[0], lon: last_location[1] },
-		destination: { lat: link.dataset.brouterLat, lon: link.dataset.brouterLon },
-	});
-	if (!url)
+	if (!link)
 		return;
 
 	event.preventDefault();
-	window.open(url, '_blank', 'noopener');
+
+	const destination = {
+		lat: link.dataset.brouterLat,
+		lon: link.dataset.brouterLon,
+	};
+
+	const route_url = location => buildBrouterUrl({
+		start: { lat: location[0], lon: location[1] },
+		destination,
+	});
+
+	if (last_location) {
+		const url = route_url(last_location);
+		if (url) {
+			link.href = url;
+			open_in_new_tab(url);
+		}
+		return;
+	}
+
+	// Open a placeholder tab synchronously so the browser keeps the user
+	// gesture while the location is requested, then navigate it to the route.
+	const pending = open_in_new_tab('');
+
+	try {
+		const location = await determine_current_location();
+		const url = route_url(location);
+		if (!url) {
+			if (pending && !pending.closed)
+				pending.close();
+			return;
+		}
+
+		link.href = url;
+		if (pending && !pending.closed)
+			pending.location.replace(url);
+		else {
+			const opened = open_in_new_tab(url);
+			if (!opened)
+				statusUi.setMessage({ type: 'info', text: 'Standort bestimmt. Bitte den Route-Link erneut anklicken.', autoHideMs: 0 });
+		}
+	}
+	catch (error) {
+		if (pending && !pending.closed)
+			pending.close();
+		show_location_error(error);
+	}
 }
 
 // Fill the suggestion list with search terms from names, vehicles and hashtags.
@@ -904,15 +949,17 @@ function add_vmforum_members({ autoFit = false } = {}) {
 		});
 		const avatar_url = avatarUrl(v.id, 'm');
 
-		// Build the popup when it opens, so the BRouter link only appears after
-		// the user has determined their location in this session.
+		// Build the popup when it opens so the BRouter link reflects the
+		// location state of the current session.
 		const popup_html = () => {
-			const brouter_url = last_location
-				? buildBrouterUrl({
-					start: { lat: last_location[0], lon: last_location[1] },
-					destination: { lat: v.lat, lon: v.lon },
-				})
-				: null;
+			const has_location = Array.isArray(last_location);
+			const brouter_url = buildBrouterUrl({
+				start: has_location ? { lat: last_location[0], lon: last_location[1] } : null,
+				destination: { lat: v.lat, lon: v.lon },
+			});
+			const brouter_label = has_location
+				? 'Route in BRouter planen (Start: mein Standort)'
+				: 'Route in BRouter planen (bestimmt den Standort als Start)';
 
 			return '<div class="member-header">'
 				+ (avatar_url
@@ -923,9 +970,9 @@ function add_vmforum_members({ autoFit = false } = {}) {
 				+ '/" target="_blank" rel="noopener" title="Mitglieder-Profil im Forum"><b>'
 				+ html_escape(v.name)
 				+ '</b></a>'
-				+ ' <a href="geo:' + v.lat + ',' + v.lon + '" title="In Navigations-App öffnen">🌐</a>'
+				+ ' <a class="geo-link" href="geo:' + v.lat + ',' + v.lon + '" title="In Navigations-App öffnen">🌐</a>'
 				+ (brouter_url
-					? ' <a class="brouter-link" href="' + html_escape(brouter_url) + '" target="_blank" rel="noopener" data-brouter-lat="' + html_escape(v.lat) + '" data-brouter-lon="' + html_escape(v.lon) + '" title="Route in BRouter planen (Start: mein Standort)" aria-label="Route in BRouter planen (Start: mein Standort)">' + BROUTER_ICON_SVG + '</a>'
+					? ' <a class="brouter-link" href="' + html_escape(brouter_url) + '" target="_blank" rel="noopener" data-brouter-lat="' + html_escape(v.lat) + '" data-brouter-lon="' + html_escape(v.lon) + '" title="' + html_escape(brouter_label) + '" aria-label="' + html_escape(brouter_label) + '">' + BROUTER_ICON_SVG + '</a>'
 					: '')
 				+ '</div>'
 				+ '</div>'
@@ -1056,37 +1103,57 @@ function show_position(position) {
 	map.setView([latitude, longitude], Math.max(map.getZoom(), 14));
 }
 
-function request_location() {
-	if (location_request_in_progress)
-		return;
+function determine_current_location() {
+	if (last_location)
+		return Promise.resolve(last_location);
+	if (location_request_promise)
+		return location_request_promise;
 
-	if (!navigator.geolocation) {
-		statusUi.setMessage({ type: 'error', text: 'Dieser Browser unterstützt keine Standortbestimmung.' });
-		return;
-	}
+	location_request_promise = new Promise((resolve, reject) => {
+		if (!navigator.geolocation) {
+			const error = new Error('Geolocation not supported');
+			error.unsupported = true;
+			reject(error);
+			return;
+		}
 
-	location_request_in_progress = true;
-	set_location_busy(true);
-
-	const handle_error = error => {
-		location_request_in_progress = false;
+		try {
+			navigator.geolocation.getCurrentPosition(
+				position => {
+					show_position(position);
+					resolve(last_location);
+				},
+				reject,
+				GEOLOCATION_OPTIONS,
+			);
+		}
+		catch (error) {
+			reject(error);
+		}
+	}).finally(() => {
+		location_request_promise = null;
 		set_location_busy(false);
-		statusUi.setMessage({ type: 'error', text: describeGeolocationError(error) });
-	};
+	});
 
+	set_location_busy(true);
+	return location_request_promise;
+}
+
+function show_location_error(error) {
+	statusUi.setMessage({
+		type: 'error',
+		text: error && error.unsupported
+			? 'Dieser Browser unterstützt keine Standortbestimmung.'
+			: describeGeolocationError(error),
+	});
+}
+
+async function request_location() {
 	try {
-		navigator.geolocation.getCurrentPosition(
-			position => {
-				location_request_in_progress = false;
-				set_location_busy(false);
-				show_position(position);
-			},
-			handle_error,
-			GEOLOCATION_OPTIONS,
-		);
+		await determine_current_location();
 	}
 	catch (error) {
-		handle_error(error);
+		show_location_error(error);
 	}
 }
 

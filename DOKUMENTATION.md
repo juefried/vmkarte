@@ -358,7 +358,8 @@ Es gibt bewusst kein Fuzzy-Matching. Ähnliche, aber unterschiedliche Modellname
 - Der Stand wird als Datum (`TT.MM.JJJJ`) aus `profile_updated_at` angezeigt; der exakte Zeitstempel steht im Tooltip. Fehlt der Wert, erscheint `Stand: unbekannt`.
 - Nutzt `radius` beim Hover, um die Unsicherheit der Ortsauflösung als Kreis darzustellen.
 - Registriert einen same-origin `geo:`-Protokollhandler auf `/geo-handler?l=%s`. `geo-handler.html` und `js/geo-handler.js` leiten gültige `geo:lat,lon`-Werte zu BRouter weiter; `geo-handler.php` bleibt als Legacy-Datei liegen.
-- Im Popup erscheint ein eigenes BRouter-Icon (Lucide `route`) nur dann, wenn in der aktuellen Sitzung der eigene Standort bestimmt wurde. Es öffnet die Route im BRouter-Web in einem neuen Tab. `js/brouter.js` baut die URL mit dem Profil `vm-forum-velomobil-schnell`, dem Standort als Startpunkt und dem Mitglied als Ziel. Der Standort wird nicht gespeichert.
+- Im Popup erscheint ein eigenes BRouter-Icon (Lucide `route`). Es öffnet die Route im BRouter-Web in einem neuen Tab. Ist in der Sitzung noch kein Standort bestimmt, wird er beim Klick zuerst über die Browser-API ermittelt; anschließend übergibt `js/brouter.js` den Standort als Startpunkt, das Mitglied als Ziel und das Profil `vm-forum-velomobil-schnell`. Der Standort wird nicht gespeichert.
+- Popup-Links sind nicht dauerhaft unterstrichen. Textlinks zeigen die Unterstreichung bei Hover/Fokus; die Icon-Links (geo und BRouter) erhalten einen dezenten Hover-Hintergrund.
 - Fehler beim Datenabruf werden verständlich angezeigt. Mit lokalem Stand bleibt die Karte bedienbar; ohne lokalen Stand erscheint eine Meldung mit „Erneut versuchen“. Meldungen blenden automatisch aus und lassen sich schließen.
 
 ### 5.7 Docker-Setup
@@ -397,7 +398,7 @@ Damit die Karte aktualisiert wird, muss der Cron-Container zwingend nach `/app/s
 ### 5.8 Service Worker und Offline
 
 - `js/app.js` registriert `/service-worker.js` mit Scope `/`.
-- Cache `vmkarte-shell-v27` enthält die App-Shell (`/`, `/karte.html`), CSS/JS, Leaflet, MarkerCluster, `geo-handler.html`, `offline.html`, `js/version.js` und `js/version-check.js`.
+- Cache `vmkarte-shell-v28` enthält die App-Shell (`/`, `/karte.html`), CSS/JS, Leaflet, MarkerCluster, `geo-handler.html`, `offline.html`, `js/version.js` und `js/version-check.js`.
 - Navigationen laufen network-first mit Fallback auf den angeforderten Cache-Eintrag, `/karte.html`, `/` und schließlich `/offline.html`.
 - Statische Assets laufen stale-while-revalidate.
 - `/shared/`, `/login`, `/logout`, `/session-check`, `/_internal/session-check` und `/app-version.json` bleiben network-only. `data-status.json` liegt unter `/shared/` und wird daher nie gecacht.
@@ -431,7 +432,7 @@ Damit die Karte aktualisiert wird, muss der Cron-Container zwingend nach `/app/s
   - `screenshots/screenshot-narrow.png` (390×844, `form_factor: narrow`)
   - Die Screenshots zeigen ausschließlich fiktive Testmarker, keine echten
     Mitgliederdaten.
-- Der Service-Worker-Cache `vmkarte-shell-v27` enthält Manifest, Icons und
+- Der Service-Worker-Cache `vmkarte-shell-v28` enthält Manifest, Icons und
   Screenshots.
 - Chrome-Installability-Check: keine Manifest-, Installability- oder
   Screenshot-Warnungen.
@@ -1451,14 +1452,14 @@ Die früheren Nominatim-Korrekturen (User-Agent, Timeout, Negativ-Cache) bleiben
 ### 28.11.2026 (Branch `feature/brouter-route-link`)
 
 - `docker/webserver/www_data/js/brouter.js`: baut die BRouter-Web-URL mit Profil `vm-forum-velomobil-schnell`, optionalem Startpunkt und einer Kartenansicht, die Start und Ziel umfasst.
-- `docker/webserver/www_data/js/app.js`: neuer BRouter-Link (Lucide `route`) im Mitglieder-Popup; er erscheint nur, wenn in der Sitzung der eigene Standort bestimmt wurde, und öffnet die Route mit diesem Startpunkt in einem neuen Tab. Keine Speicherung.
-- `docker/webserver/www_data/css/app.css`: Styling für das BRouter-Icon im Popup.
-- `docker/webserver/www_data/service-worker.js`: `js/brouter.js` in die App-Shell aufgenommen, Cache auf `vmkarte-shell-v27` erhöht.
+- `docker/webserver/www_data/js/app.js`: neuer BRouter-Link (Lucide `route`) im Mitglieder-Popup; er ist immer sichtbar. Ein Klick bestimmt bei Bedarf zuerst den Standort und öffnet die Route mit ihm als Startpunkt in einem neuen Tab. Keine Speicherung.
+- `docker/webserver/www_data/css/app.css`: dauerhafte Unterstreichung der Popup-Links entfernt; Textlinks unterstreichen bei Hover/Fokus, Icon-Links erhalten einen Hover-Hintergrund; Styling für das BRouter-Icon.
+- `docker/webserver/www_data/service-worker.js`: `js/brouter.js` in die App-Shell aufgenommen, Cache auf `vmkarte-shell-v28` erhöht.
 - `tests/frontend/brouter.test.js`: Unit-Tests für URL-Aufbau, Koordinatenreihenfolge, Startpunkt und Validierung.
-- `tests/browser/phase9-cdp.mjs`: Cache-Prüfung auf `v27` und Regressionstests für Sichtbarkeit und Startpunkt des BRouter-Links.
+- `tests/browser/phase9-cdp.mjs`: Cache-Prüfung auf `v28` und Regressionstests für Sichtbarkeit, Startpunkt und Standortbestimmung beim Klick auf den BRouter-Link.
 - `docker/webserver/www_data/VERSION`: App-Version auf `3.1.0` erhöht.
-- `config/legal/datenschutz.html` und `config/impressum.json` (lokal, gitignored): §7 und §9 um den BRouter-Routenlink samt Übergabe des Sitzungsstandorts ergänzt; Stand auf `2026-11-28` aktualisiert.
-- `DOKUMENTATION.md`: Popup-Link, Dateiliste und Cache-Version aktualisiert.
+- `config/legal/datenschutz.html` und `config/impressum.json` (lokal, gitignored): §7 und §9 um den BRouter-Routenlink samt Standortbestimmung und Übergabe des Startpunkts ergänzt; Stand auf `2026-11-28` aktualisiert.
+- `DOKUMENTATION.md`: Popup-Link, Link-Stil, Dateiliste und Cache-Version aktualisiert.
 
 ### 28.11.2026 (Branch `chore/legal-sample-example`)
 
