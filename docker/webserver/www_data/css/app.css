@@ -57,6 +57,11 @@ body { max-width: initial; margin: 0; padding: 0; }
 /* red circles for hashtags */
 .tag_circle	{ stroke: red; fill: red; }
 
+/* member avatar in popups */
+.member-header	{ display: flex; align-items: center; gap: 8px; }
+.member-avatar	{ flex: 0 0 36px; width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
+.member-title	{ min-width: 0; }
+
 /* profile data timestamp in popups */
 .stand		{ color: #666; font-size: 0.9em; }
 
