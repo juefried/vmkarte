@@ -55,6 +55,9 @@ const multipleClusterMembers = [
 	...fixtureMembers(3, 50.0, 11.0, '#multi', 'MultiA'),
 	...fixtureMembers(3, 52.0, 13.0, '#multi', 'MultiB'),
 ];
+const locationMembers = [
+	{ id: 'loc1', name: 'Loc', lat: 52.51, lon: 13.41, vm: '', lr: '', tr: '', other: '#loc', profile_updated_at: '2026-11-14' },
+];
 const dataStatus = {
 	runStartedAt: '2026-11-06T03:33:00+01:00',
 	generatedAt: '2026-11-06T03:41:12+01:00',
@@ -523,8 +526,8 @@ async function main() {
 	await waitFor(`caches.keys().then(keys => keys.some(key => key.startsWith('vmkarte-')))`, 'app shell cache');
 	assert.equal(await cacheContains('/app-version.json'), false);
 	const serviceWorkerSource = await (await fetch(ORIGIN + '/service-worker.js')).text();
-	assert.ok(serviceWorkerSource.includes("const CACHE_NAME = 'vmkarte-shell-v26';"));
-	check.pass('Service Worker installiert, Cache ist v26 und app-version.json bleibt network-only');
+	assert.ok(serviceWorkerSource.includes("const CACHE_NAME = 'vmkarte-shell-v27';"));
+	check.pass('Service Worker installiert, Cache ist v27 und app-version.json bleibt network-only');
 
 	// 3. ?dev=1 disables the service worker, removes caches and skips the version check.
 	appVersion = { version: '9.9.9', buildDate: '2026-11-07T10:00:00Z' };
@@ -605,13 +608,28 @@ async function main() {
 	assert.equal(await evaluate(`document.querySelector('.leaflet-popup-content a[href^="karte.html?other="]').getAttribute('target')`), null);
 	assert.equal(await evaluate(`document.querySelector('.leaflet-popup-content a[href^="geo:"]').getAttribute('target')`), null);
 	const brouterSelector = '.leaflet-popup-content a.brouter-link';
+	assert.equal(await evaluate(`Boolean(document.querySelector(${JSON.stringify(brouterSelector)}))`), false);
+	check.pass('Forenprofil-Links öffnen in einem neuen Tab; Hashtag- und geo-Links bleiben im selben Tab; ohne Standort kein BRouter-Link');
+
+	// 7a. After determining the location, the popup shows the BRouter link with the location as start.
+	await openFixture(locationMembers, 'other=%23loc');
+	await evaluate(`(() => {
+		const proto = Object.getPrototypeOf(navigator.geolocation);
+		proto.getCurrentPosition = success => success({
+			coords: { latitude: 52.5, longitude: 13.4, accuracy: 25 },
+		});
+	})()`);
+	await evaluate(`document.getElementById('location_button').click()`);
+	await waitFor(`document.querySelector('.location-marker') !== null`, 'location marker');
+	await openMarkerPopup();
 	assert.equal(await evaluate(`Boolean(document.querySelector(${JSON.stringify(brouterSelector)}))`), true);
 	assert.equal(await evaluate(`document.querySelector(${JSON.stringify(brouterSelector)}).target`), '_blank');
 	assert.equal(await evaluate(`document.querySelector(${JSON.stringify(brouterSelector)}).relList.contains('noopener')`), true);
 	assert.equal(await evaluate(`document.querySelector(${JSON.stringify(brouterSelector)}).href.startsWith('https://brouter.de/brouter-web/#')`), true);
+	assert.equal(await evaluate(`document.querySelector(${JSON.stringify(brouterSelector)}).href.includes('lonlats=13.4,52.5|13.41,52.51')`), true);
 	assert.equal(await evaluate(`document.querySelector(${JSON.stringify(brouterSelector)}).href.includes('profile=vm-forum-velomobil-schnell')`), true);
 	assert.equal(await evaluate(`Boolean(document.querySelector(${JSON.stringify(brouterSelector + ' svg')}))`), true);
-	check.pass('Forenprofil- und BRouter-Links öffnen in einem neuen Tab; Hashtag- und geo-Links bleiben im selben Tab');
+	check.pass('Nach Standortbestimmung erscheint der BRouter-Link in einem neuen Tab mit Startpunkt');
 
 	// 8. A single small cluster opens automatically; a map click closes it.
 	await openFixture(singleClusterMembers, 'other=%23single');

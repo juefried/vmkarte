@@ -557,30 +557,8 @@ function hide_broken_avatar(popup) {
 		image.addEventListener('error', remove, { once: true });
 }
 
-// Keep the BRouter link in sync with the location determined in this session.
-function update_brouter_link(popup) {
-	const element = popup.getElement();
-	const link = element && element.querySelector('a[data-brouter-lat]');
-	if (!link)
-		return;
-
-	const url = buildBrouterUrl({
-		start: last_location ? { lat: last_location[0], lon: last_location[1] } : null,
-		destination: { lat: link.dataset.brouterLat, lon: link.dataset.brouterLon },
-	});
-	if (!url)
-		return;
-
-	link.href = url;
-	const label = last_location
-		? 'Route in BRouter planen (Start: mein Standort)'
-		: 'Route in BRouter planen';
-	link.title = label;
-	link.setAttribute('aria-label', label);
-}
-
-// Open BRouter with the session location as start when it has been determined.
-// Without a location the normal link already opens the destination only.
+// Open BRouter with the session location as start, in case the location changed
+// after the popup was built. The link itself is only shown when a location exists.
 function handle_brouter_click(event) {
 	const target = event.target;
 	if (!target || typeof target.closest !== 'function')
@@ -925,7 +903,43 @@ function add_vmforum_members({ autoFit = false } = {}) {
 			radius: Number(v.radius),
 		});
 		const avatar_url = avatarUrl(v.id, 'm');
-		const brouter_url = buildBrouterUrl({ destination: { lat: v.lat, lon: v.lon } });
+
+		// Build the popup when it opens, so the BRouter link only appears after
+		// the user has determined their location in this session.
+		const popup_html = () => {
+			const brouter_url = last_location
+				? buildBrouterUrl({
+					start: { lat: last_location[0], lon: last_location[1] },
+					destination: { lat: v.lat, lon: v.lon },
+				})
+				: null;
+
+			return '<div class="member-header">'
+				+ (avatar_url
+					? '<img class="member-avatar" src="' + html_escape(avatar_url) + '" alt="" width="36" height="36" loading="lazy" />'
+					: '')
+				+ '<div class="member-title"><a href="https://www.velomobilforum.de/forum/index.php?members/'
+				+ v.id
+				+ '/" target="_blank" rel="noopener" title="Mitglieder-Profil im Forum"><b>'
+				+ html_escape(v.name)
+				+ '</b></a>'
+				+ ' <a href="geo:' + v.lat + ',' + v.lon + '" title="In Navigations-App öffnen">🌐</a>'
+				+ (brouter_url
+					? ' <a class="brouter-link" href="' + html_escape(brouter_url) + '" target="_blank" rel="noopener" data-brouter-lat="' + html_escape(v.lat) + '" data-brouter-lon="' + html_escape(v.lon) + '" title="Route in BRouter planen (Start: mein Standort)" aria-label="Route in BRouter planen (Start: mein Standort)">' + BROUTER_ICON_SVG + '</a>'
+					: '')
+				+ '</div>'
+				+ '</div>'
+				+ (v.vm ? '<br /><b>Velomobil:</b> ' + html_escape(v.vm) : '')
+				+ (v.lr ? '<br /><b>Liegerad:</b> ' + html_escape(v.lr) : '')
+				+ (v.tr ? '<br /><b>Trike:</b> ' + html_escape(v.tr) : '')
+				+ (v.other
+					? '<br />' + html_escape(v.other).replace(HASHTAG_REGEX, match => '<a href="karte.html?other=' + encodeURIComponent(match) + '" title="alle mit diesem Hashtag anzeigen">' + match + '</a>')
+					: '')
+				+ '<br /><span class="stand" title="Letzter Profilabruf: '
+				+ html_escape(v.profile_updated_at || 'unbekannt')
+				+ '">Stand: ' + format_profile_date(v.profile_updated_at) + '</span>';
+		};
+
 		markers.addLayer(
 			L
 			// Add the marker on the member’s address.
@@ -945,37 +959,11 @@ function add_vmforum_members({ autoFit = false } = {}) {
 
 			// Format the popup.
 			.bindPopup(
-				'<div class="member-header">'
-				+ (avatar_url
-					? '<img class="member-avatar" src="' + html_escape(avatar_url) + '" alt="" width="36" height="36" loading="lazy" />'
-					: '')
-				+ '<div class="member-title"><a href="https://www.velomobilforum.de/forum/index.php?members/'
-				+ v.id
-				+ '/" target="_blank" rel="noopener" title="Mitglieder-Profil im Forum"><b>'
-				+ html_escape(v.name)
-				+ '</b></a>'
-				+ ' <a href="geo:' + v.lat + ',' + v.lon + '" title="In Navigations-App öffnen">🌐</a>'
-				+ (brouter_url
-					? ' <a class="brouter-link" href="' + html_escape(brouter_url) + '" target="_blank" rel="noopener" data-brouter-lat="' + html_escape(v.lat) + '" data-brouter-lon="' + html_escape(v.lon) + '" title="Route in BRouter planen" aria-label="Route in BRouter planen">' + BROUTER_ICON_SVG + '</a>'
-					: '')
-				+ '</div>'
-				+ '</div>'
-				+ (v.vm ? '<br /><b>Velomobil:</b> ' + html_escape(v.vm) : '')
-				+ (v.lr ? '<br /><b>Liegerad:</b> ' + html_escape(v.lr) : '')
-				+ (v.tr ? '<br /><b>Trike:</b> ' + html_escape(v.tr) : '')
-				+ (v.other
-					? '<br />' + html_escape(v.other).replace(HASHTAG_REGEX, match => '<a href="karte.html?other=' + encodeURIComponent(match) + '" title="alle mit diesem Hashtag anzeigen">' + match + '</a>')
-					: '')
-				+ '<br /><span class="stand" title="Letzter Profilabruf: '
-				+ html_escape(v.profile_updated_at || 'unbekannt')
-				+ '">Stand: ' + format_profile_date(v.profile_updated_at) + '</span>',
+				popup_html,
 				{ 'closeOnEscapeKey': true }	// Seems to be broken.
 				)
 			// Hide missing avatars, e.g. for members without a profile image or when offline.
-			.on('popupopen', e => {
-				hide_broken_avatar(e.popup);
-				update_brouter_link(e.popup);
-			})
+			.on('popupopen', e => hide_broken_avatar(e.popup))
 			// Close popup when Escape key is pressed.
 			.on('keydown', e => e.originalEvent.key === 'Escape' && e.target.closePopup() )
 
