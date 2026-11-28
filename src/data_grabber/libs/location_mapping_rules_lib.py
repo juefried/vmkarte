@@ -30,6 +30,25 @@ with (LIBS_DIR / 'kuerzel_mapping.json').open('r', encoding='utf-8') as f:
     kuerzel_mapping = json.load(f)
     kuerzel_mapping = {k.lower(): v.lower() for k, v in kuerzel_mapping.items()}
 
+with (LIBS_DIR / 'location_abbreviation_mapping.json').open('r', encoding='utf-8') as f:
+    location_abbreviation_mapping = json.load(f)
+
+LOCATION_ABBREVIATION_PATTERNS = [
+    (
+        re.compile(
+            r'(?<![A-Za-zÄÖÜäöüß])'
+            + re.escape(abbreviation).replace(r'\ ', r'\s*')
+            + r'(?![A-Za-zÄÖÜäöüß])',
+            re.IGNORECASE,
+        ),
+        expansion,
+    )
+    for abbreviation, expansion in sorted(
+        location_abbreviation_mapping.items(),
+        key=lambda item: len(item[0]),
+        reverse=True,
+    )
+]
 
 
 def get_country_code(country_name: str, country_mapping: dict) -> str:
@@ -58,6 +77,54 @@ def get_country_code(country_name: str, country_mapping: dict) -> str:
     return None
 
 
+def expand_location_abbreviations(location: str) -> str:
+    """
+    Expands German place-name abbreviations such as 'b.', 'a. M.' and 'i. Br.'.
+
+    A lowercase 'b.' between two words is the common abbreviation for 'bei'
+    and must not be mistaken for the Belgian country code 'B'. A 'b.' at the
+    very start or in front of a number is left untouched. The remaining
+    suffix abbreviations are loaded from location_abbreviation_mapping.json.
+    """
+    if not isinstance(location, str):
+        return location
+
+    for pattern, expansion in LOCATION_ABBREVIATION_PATTERNS:
+        location = pattern.sub(expansion, location)
+
+    def _replace(match):
+        if match.start() == 0:
+            return match.group(0)
+        return 'bei '
+
+    return re.sub(
+        r'\bb\.\s*(?=[A-Za-zÄÖÜäöüß])',
+        _replace,
+        location,
+        flags=re.IGNORECASE,
+    )
+
+
+def extract_reference_place(location: str) -> str:
+    """
+    Returns the city after a mid-string German 'b.' (bei), or None.
+
+    'Ottenhofen b. München' yields 'münchen'. A leading 'B.' (Belgium) is
+    ignored.
+    """
+    if not isinstance(location, str):
+        return None
+
+    for match in re.finditer(
+        r'\bb\.\s*([A-Za-zÄÖÜäöüß][\wÄÖÜäöüß-]*)',
+        location,
+        flags=re.IGNORECASE,
+    ):
+        if match.start() > 0:
+            return match.group(1).lower()
+    return None
+
+
 def prepare_location(location: str) -> str:
     """
     Cleans and standardizes the given location string.
@@ -71,6 +138,7 @@ def prepare_location(location: str) -> str:
 
     # Remove leading and trailing whitespace and convert to lowercase
     location = ' '.join(location.strip().split()).lower()
+    location = expand_location_abbreviations(location).lower()
 
     # Remove leading words like 'bei', 'nähe', 'von', etc.
     while True:
@@ -83,7 +151,6 @@ def prepare_location(location: str) -> str:
     location = location.replace("(centro storico)", "")
     location = location.replace("black forest", "schwarzwald")
     location = location.replace("s-h", "schleswig-holstein")
-    location = location.replace("b. münchen", "")
     location = re.sub(r'\b(?:münchen|muenchen)[ -]+nord\b', '80997 münchen', location)
     location = location.replace("südhessen", "hessen")
     location = location.replace("nordhessen", "hessen")
@@ -97,14 +164,13 @@ def prepare_location(location: str) -> str:
     location = location.replace("leipziger land", "")
     location = location.replace("n.r.w", "nrw")
     location = location.replace("st.vith", "Sankt Vith, Belgien")
-    location = location.replace("nürtingen a. n.", "nürtingen")
     location = location.replace("schwabenländle", "baden würtemberg")
     location = location.replace("ruhrhalbinsel", "überruhr")
     location = location.replace("umgebung", "")
     location = location.replace("südlicher wienerwald", "wienerwald, austria")
     location = location.replace("markgräfler land", "markgräflerland")
     location = location.replace("stuttgart-vaihingen", "vaihingen")
-    location = location.replace("40000 germany", "düssedorf")
+    location = location.replace("40000 germany", "düsseldorf")
     location = location.replace("in obb", "in oberbayern")
     location = location.replace("79***", "schwarzwald")
     location = location.replace("75... enzkreis", "enzkreis")
@@ -171,8 +237,20 @@ def analyze_location_for_country(location: str) -> str:
     if location is None:
         return None
 
+    location = expand_location_abbreviations(location)
+
     # Convert location to lowercase
     location = location.lower()
+
+    # A dotted single letter is an abbreviation such as 'a.' (am) or 'i.' (im),
+    # not the Austrian or Italian country alias.
+    dotted_single_letters = {
+        match.group(1)
+        for match in re.finditer(r'(?<![A-Za-z])([A-Za-z])\.', location)
+    }
+
+    # 'S-H' is Schleswig-Holstein, not the Swedish country alias 'S'.
+    location = location.replace('s-h', 'schleswig-holstein')
 
     # Remove all special characters except letters, numbers, and spaces
     location = re.sub(r'[^\w\s-]', '', location)
@@ -186,6 +264,10 @@ def analyze_location_for_country(location: str) -> str:
 
     # Check for country name in location
     for name, code in country_mapping_reverse.items():
+        if len(name) == 1 and name in dotted_single_letters:
+            continue
+        if name == 'no' and re.search(r'\bkm\s+no\b', location):
+            continue
 
         # Create a regular expression pattern that ensures the searched name is surrounded by word boundaries
         pattern = r'\b' + re.escape(name) + r'\b'

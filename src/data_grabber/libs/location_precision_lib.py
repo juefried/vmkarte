@@ -199,6 +199,17 @@ def _entry_name_matches(entry, place_name):
     return name.startswith(place + ' ')
 
 
+def _entry_distance_m(entry, reference_point):
+    """Returns the distance to a reference point, or infinity if unknown."""
+    if not reference_point or not isinstance(entry, dict):
+        return float('inf')
+    try:
+        point = (float(entry.get('lat')), float(entry.get('lon')))
+    except (TypeError, ValueError):
+        return float('inf')
+    return geodesic(reference_point, point).meters
+
+
 def _entry_postcode(entry):
     address = entry.get('address')
     if not isinstance(address, dict):
@@ -234,15 +245,17 @@ def candidate_matches_location(entry, place_name=None, postal_code=None):
     return postcode_matches(entry, postal_code)
 
 
-def candidate_sort_key(entry, place_name, postal_code):
+def candidate_sort_key(entry, place_name, postal_code, reference_point=None):
     """
     Returns a sort key where lower is better.
 
     Settlement results beat postal code areas when a place name is known. If no
-    place name is known, a postal code area is the expected result.
+    place name is known, a postal code area is the expected result. When a
+    reference point is given, candidates near it are preferred within the same
+    category.
     """
     if not isinstance(entry, dict):
-        return (99, 99, 99, 99, 0.0)
+        return (99, 99, 99, float('inf'), 99.0, 99)
 
     postcode = is_postcode(entry)
     name_match = _entry_name_matches(entry, place_name)
@@ -290,12 +303,13 @@ def candidate_sort_key(entry, place_name, postal_code):
         tier,
         0 if name_match else 1,
         0 if postcode_match else 1,
+        _entry_distance_m(entry, reference_point),
         -importance,
         place_rank,
     )
 
 
-def rank_nominatim_candidates(candidates, place_name, postal_code):
+def rank_nominatim_candidates(candidates, place_name, postal_code, reference_point=None):
     """
     Selects the best candidate while preserving Nominatim's response order as
     the final tie breaker.
@@ -306,8 +320,9 @@ def rank_nominatim_candidates(candidates, place_name, postal_code):
     indexed = enumerate(candidates)
     _, best = min(
         indexed,
-        key=lambda item: candidate_sort_key(item[1], place_name, postal_code)
-        + (item[0],),
+        key=lambda item: candidate_sort_key(
+            item[1], place_name, postal_code, reference_point
+        ) + (item[0],),
     )
     return best
 

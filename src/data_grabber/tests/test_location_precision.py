@@ -11,6 +11,8 @@ from libs.location_mapping_rules_lib import (
     analyze_location_for_country,
     analyze_location_for_postal_code,
     country_code_candidates,
+    expand_location_abbreviations,
+    extract_reference_place,
     order_country_codes,
     prepare_location,
 )
@@ -230,6 +232,34 @@ class RankCandidatesTests(unittest.TestCase):
         )
         self.assertEqual(result['name'], 'Brügge')
 
+    def test_reference_point_prefers_nearby_candidate(self):
+        ottenhofen = {
+            'name': 'Ottenhofen',
+            'type': 'administrative',
+            'addresstype': 'village',
+            'place_rank': 16,
+            'importance': 0.408,
+            'lat': '48.2157',
+            'lon': '11.8800',
+        }
+        ottenhoefen = {
+            'name': 'Ottenhöfen im Schwarzwald',
+            'type': 'administrative',
+            'addresstype': 'village',
+            'place_rank': 16,
+            'importance': 0.443,
+            'lat': '48.5658',
+            'lon': '8.1521',
+        }
+
+        result = rank_nominatim_candidates(
+            [ottenhoefen, ottenhofen],
+            place_name='ottenhofen',
+            postal_code=None,
+            reference_point=(48.1372, 11.5756),
+        )
+        self.assertEqual(result['name'], 'Ottenhofen')
+
 
 class PrecisionCacheKeyTests(unittest.TestCase):
     def test_differs_from_classic_key(self):
@@ -368,6 +398,107 @@ class LocationMappingTests(unittest.TestCase):
 
     def test_south_florida_maps_to_florida(self):
         self.assertEqual(prepare_location('south florida'), 'florida, usa')
+
+    def test_b_abbreviation_is_expanded_to_bei(self):
+        self.assertEqual(
+            expand_location_abbreviations('Ottenhofen b. München'),
+            'Ottenhofen bei München',
+        )
+        self.assertEqual(
+            expand_location_abbreviations('85567 Grafing b.München'),
+            '85567 Grafing bei München',
+        )
+
+    def test_b_abbreviation_at_start_is_not_expanded(self):
+        self.assertEqual(
+            expand_location_abbreviations('B. 2620 Hemiksem'),
+            'B. 2620 Hemiksem',
+        )
+
+    def test_reference_place_is_extracted_after_mid_string_b(self):
+        self.assertEqual(
+            extract_reference_place('Ottenhofen b. München'),
+            'münchen',
+        )
+        self.assertEqual(
+            extract_reference_place('85567 Grafing b.München'),
+            'münchen',
+        )
+
+    def test_leading_b_dot_is_not_a_reference_place(self):
+        self.assertIsNone(extract_reference_place('B. 2620 Hemiksem'))
+        self.assertIsNone(extract_reference_place('B. Hemiksem'))
+
+    def test_b_abbreviation_is_not_belgium(self):
+        self.assertIsNone(analyze_location_for_country('Ottenhofen b. München'))
+        self.assertIsNone(analyze_location_for_country('85567 Grafing b. München'))
+        self.assertIsNone(analyze_location_for_country('Grafing b. München'))
+
+    def test_suffix_abbreviations_are_expanded(self):
+        cases = {
+            'Offenbach a. M.': 'Offenbach am Main',
+            'Offenbach a. d. O.': 'Offenbach an der Oder',
+            'Irgendwo a. N.': 'Irgendwo am Neckar',
+            'Irgendwo a. Htw.': 'Irgendwo am Hohentwiel',
+            'Irgendwo i. Br.': 'Irgendwo im Breisgau',
+        }
+        for location, expected in cases.items():
+            with self.subTest(location=location):
+                self.assertEqual(expand_location_abbreviations(location), expected)
+
+    def test_location_specific_abbreviations_resolve_to_settlements(self):
+        cases = {
+            'Frankfurt a. M.': 'frankfurt am main',
+            'Frankfurt a. d. O.': 'frankfurt an der oder',
+            'Frankfurt a. O.': 'frankfurt an der oder',
+            'Nürtingen a. N.': 'nürtingen',
+            'Singen a. Htw.': 'singen',
+            'Staufen i. Br.': 'staufen im breisgau',
+        }
+        for location, expected in cases.items():
+            with self.subTest(location=location):
+                self.assertEqual(expand_location_abbreviations(location), expected)
+
+    def test_abbreviated_locations_are_not_country_codes(self):
+        cases = [
+            'Frankfurt a. M.',
+            'Nürtingen a. N.',
+            'Singen a. Htw.',
+            'Staufen i. Br.',
+            'Waiblingen (15 km NO von Stuttgart)',
+            'S-H',
+        ]
+        for location in cases:
+            with self.subTest(location=location):
+                self.assertIsNone(analyze_location_for_country(location))
+
+    def test_foreign_place_names_are_not_german_country(self):
+        cases = {
+            'castellon de la plana España': 'es',
+            "'s-Gravenhage": 'nl',
+            'Rye East Sussex UK': 'gb',
+            '3075 Rüfenacht BE': 'ch',
+            'Holsteinische Schweiz': 'de',
+        }
+        for location, expected in cases.items():
+            with self.subTest(location=location):
+                self.assertEqual(analyze_location_for_country(location), expected)
+
+    def test_special_location_corrections(self):
+        self.assertEqual(prepare_location('40000 Germany'), 'düsseldorf')
+        self.assertEqual(prepare_location('Nürtingen a. N.'), 'nürtingen')
+        self.assertEqual(prepare_location('Singen a. Htw.'), 'singen')
+
+    def test_b_abbreviation_location_resolves_without_reference_city(self):
+        self.assertEqual(prepare_location('Ottenhofen b. München'), 'ottenhofen')
+        self.assertEqual(
+            prepare_location('85567 Grafing b. München'),
+            '85567 grafing',
+        )
+
+    def test_uppercase_b_country_alias_is_still_belgium(self):
+        self.assertEqual(analyze_location_for_country('Hemiksem, B'), 'be')
+        self.assertEqual(analyze_location_for_country('B. 2620 Hemiksem'), 'be')
 
     def test_muenchen_nord_maps_to_postcode_area(self):
         prepared = prepare_location('München Nord')
