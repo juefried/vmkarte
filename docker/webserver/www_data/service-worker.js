@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vmkarte-shell-v28';
+const CACHE_NAME = 'vmkarte-shell-v29';
 
 const SHELL_URLS = [
 	'/',
@@ -26,6 +26,7 @@ const SHELL_URLS = [
 	'/js/search-fit.js',
 	'/js/search-suggestions.js',
 	'/js/location.js',
+	'/js/profile.js',
 	'/js/version.js',
 	'/js/version-check.js',
 	'/js/legal-links.js',

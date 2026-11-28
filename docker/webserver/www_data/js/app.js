@@ -4,6 +4,7 @@ import { validateMembers, parseDataStatus, deriveStatusFromLastModified } from '
 import { resolveInitialMapState, filterSearchString, FILTER_PARAMS, shouldPersistMapState } from './map-state.js';
 import { HASHTAG_REGEX, HASHTAG_NAME_REGEX } from './hashtags.js';
 import { avatarUrl } from './avatar.js';
+import { forumProfileUrl } from './profile.js';
 import { collectSearchSuggestions, filterSearchSuggestions } from './search-suggestions.js';
 import { filterMembers, resolveSearchMode } from './search-filter.js';
 import {
@@ -550,7 +551,10 @@ function hide_broken_avatar(popup) {
 	if (!image)
 		return;
 
-	const remove = () => image.remove();
+	const remove = () => {
+		const link = image.closest('.member-avatar-link');
+		(link || image).remove();
+	};
 	if (image.complete && image.naturalWidth === 0)
 		remove();
 	else
@@ -953,6 +957,7 @@ function add_vmforum_members({ autoFit = false } = {}) {
 		// location state of the current session.
 		const popup_html = () => {
 			const has_location = Array.isArray(last_location);
+			const profile_url = forumProfileUrl(v.id);
 			const brouter_url = buildBrouterUrl({
 				start: has_location ? { lat: last_location[0], lon: last_location[1] } : null,
 				destination: { lat: v.lat, lon: v.lon },
@@ -961,15 +966,19 @@ function add_vmforum_members({ autoFit = false } = {}) {
 				? 'Route in BRouter planen (Start: mein Standort)'
 				: 'Route in BRouter planen (bestimmt den Standort als Start)';
 
+			const avatar_html = avatar_url
+				? '<img class="member-avatar" src="' + html_escape(avatar_url) + '" alt="" width="36" height="36" loading="lazy" />'
+				: '';
+			const linked_avatar_html = avatar_html && profile_url
+				? '<a class="member-avatar-link" href="' + html_escape(profile_url) + '" target="_blank" rel="noopener" title="Mitglieder-Profil im Forum" aria-label="Profil von ' + html_escape(v.name) + ' im Forum">' + avatar_html + '</a>'
+				: avatar_html;
+
 			return '<div class="member-header">'
-				+ (avatar_url
-					? '<img class="member-avatar" src="' + html_escape(avatar_url) + '" alt="" width="36" height="36" loading="lazy" />'
-					: '')
-				+ '<div class="member-title"><a href="https://www.velomobilforum.de/forum/index.php?members/'
-				+ v.id
-				+ '/" target="_blank" rel="noopener" title="Mitglieder-Profil im Forum"><b>'
-				+ html_escape(v.name)
-				+ '</b></a>'
+				+ linked_avatar_html
+				+ '<div class="member-title">'
+				+ (profile_url
+					? '<a href="' + html_escape(profile_url) + '" target="_blank" rel="noopener" title="Mitglieder-Profil im Forum"><b>' + html_escape(v.name) + '</b></a>'
+					: '<b>' + html_escape(v.name) + '</b>')
 				+ ' <a class="geo-link" href="geo:' + v.lat + ',' + v.lon + '" title="In Navigations-App öffnen">🌐</a>'
 				+ (brouter_url
 					? ' <a class="brouter-link" href="' + html_escape(brouter_url) + '" target="_blank" rel="noopener" data-brouter-lat="' + html_escape(v.lat) + '" data-brouter-lon="' + html_escape(v.lon) + '" title="' + html_escape(brouter_label) + '" aria-label="' + html_escape(brouter_label) + '">' + BROUTER_ICON_SVG + '</a>'
