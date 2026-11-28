@@ -106,6 +106,8 @@ vmkarte/
 │   │   └── app.css                     # Styles der Karte
 │   ├── js/
 │   │   ├── app.js                      # Karte, Filter, Datenabruf
+│   │   ├── brouter.js                  # BRouter-Web-URL für Routenlinks
+│   │   ├── profile.js                  # Forenprofil-URL aus der Benutzer-ID
 │   │   ├── cluster-auto-spiderfy.js    # Automatik-Entscheidung für Cluster
 │   │   ├── data.js                     # Validierung/Formatierung
 │   │   ├── storage.js                  # IndexedDB
@@ -119,7 +121,7 @@ vmkarte/
 │   ├── upgrade-3.0-auth.md             # Auth- und Phase-5-Deployment
 │   ├── upgrade-docker.md               # Upgrade-Anleitung Docker
 │   └── upgrade-native.md               # Upgrade-Anleitung native Installation
-├── config/                             # Laufzeitkonfiguration (ignoriert)
+├── config/                             # Laufzeitkonfiguration (überwiegend ignoriert)
 ├── volumes/                            # Docker-Cache (ignoriert)
 ├── requirements.txt
 ├── setup.py
@@ -336,7 +338,7 @@ Es gibt bewusst kein Fuzzy-Matching. Ähnliche, aber unterschiedliche Modellname
 
 ### 5.6 Frontend `karte.html`
 
-- `karte.html` ist die App-Shell. Styles liegen in `css/app.css`, das JavaScript in `js/app.js` und den Modulen `js/data.js`, `js/storage.js`, `js/status-ui.js`, `js/hashtags.js`, `js/search-suggestions.js`, `js/search-filter.js` und `js/cluster-auto-spiderfy.js`.
+- `karte.html` ist die App-Shell. Styles liegen in `css/app.css`, das JavaScript in `js/app.js` und den Modulen `js/data.js`, `js/avatar.js`, `js/storage.js`, `js/status-ui.js`, `js/hashtags.js`, `js/search-suggestions.js`, `js/search-filter.js` und `js/cluster-auto-spiderfy.js`.
 - Lädt `shared/vmforum_members.json` und `shared/data-status.json`.
 - Speichert den zuletzt geladenen Stand in IndexedDB (`vmkarte`, Store `kv`) und zeigt ihn beim Start sofort an. Ohne lokalen Stand erscheint `Kartendaten werden geladen …`.
 - Gleicht im Hintergrund mit dem Server ab und nutzt ETag/`304`, wenn ein lokaler Stand vorhanden ist. Der manuelle Button `Kartendaten aktualisieren` lädt ohne HTTP-Cache und prüft zusätzlich die App-Version.
@@ -351,12 +353,14 @@ Es gibt bewusst kein Fuzzy-Matching. Ähnliche, aber unterschiedliche Modellname
 - Filtert nach URL-Parametern und Formularfeldern.
 - Das Suchfeld zeigt bei Fokus und leerem Inhalt nur Hashtags; beim Tippen werden Namen, Fahrzeuglabels und Hashtags case-insensitiv gefiltert, häufige Werte zuerst. Die Vorschlagsliste ist auf etwa sechs Zeilen begrenzt, bleibt scrollbar und liegt direkt unter dem Eingabefeld. Scrollen und Wischen auf der Liste bewegen die Karte nicht.
 - Die Suche wird bei Enter oder Fokusverlust angewandt. Jeder nicht-leere Freitext aktiviert dabei zuverlässig den passenden Suchmodus, auch bei Einfügen, Autovervollständigung oder Vorschlag-Auswahl. Ergibt die Suche keine Treffer, werden alle Pins entfernt.
-- Zeigt Name, Velomobil, Liegerad, Trike, Freitext/Hashtags und den Stand der Profildaten im Popup.
+- Zeigt im Popup das Profilbild, sofern vorhanden, sowie Name, Velomobil, Liegerad, Trike, Freitext/Hashtags und den Stand der Profildaten. Die Avatar-URL wird aus der Benutzer-ID abgeleitet und direkt vom Velomobilforum geladen; fehlt das Bild oder besteht keine Verbindung, wird es ausgeblendet. Profilbild und Name öffnen das Forenprofil in einem neuen Tab.
 - Links zu Forenprofilen öffnen in einem neuen Tab; Hashtag-Links filtern die Karte weiterhin im selben Tab.
 - Hashtags werden aus dem Freitextfeld `other` erkannt: `#`, danach ein Unicode-Buchstabe und mindestens ein weiteres Unicode-Buchstaben-, Ziffern- oder Unterstrichzeichen. Umlaute, Akzente und nicht-lateinische Buchstaben sind erlaubt.
 - Der Stand wird als Datum (`TT.MM.JJJJ`) aus `profile_updated_at` angezeigt; der exakte Zeitstempel steht im Tooltip. Fehlt der Wert, erscheint `Stand: unbekannt`.
 - Nutzt `radius` beim Hover, um die Unsicherheit der Ortsauflösung als Kreis darzustellen.
 - Registriert einen same-origin `geo:`-Protokollhandler auf `/geo-handler?l=%s`. `geo-handler.html` und `js/geo-handler.js` leiten gültige `geo:lat,lon`-Werte zu BRouter weiter; `geo-handler.php` bleibt als Legacy-Datei liegen.
+- Im Popup erscheint ein eigenes BRouter-Icon (Lucide `route`). Es öffnet die Route im BRouter-Web in einem neuen Tab. Ist in der Sitzung noch kein Standort bestimmt, wird er beim Klick zuerst über die Browser-API ermittelt; anschließend übergibt `js/brouter.js` den Standort als Startpunkt, das Mitglied als Ziel und das Profil `vm-forum-velomobil-schnell`. Der Standort wird nicht gespeichert.
+- Popup-Links sind nicht dauerhaft unterstrichen. Textlinks zeigen die Unterstreichung bei Hover/Fokus; die Icon-Links (geo und BRouter) erhalten einen dezenten Hover-Hintergrund.
 - Fehler beim Datenabruf werden verständlich angezeigt. Mit lokalem Stand bleibt die Karte bedienbar; ohne lokalen Stand erscheint eine Meldung mit „Erneut versuchen“. Meldungen blenden automatisch aus und lassen sich schließen.
 
 ### 5.7 Docker-Setup
@@ -395,7 +399,7 @@ Damit die Karte aktualisiert wird, muss der Cron-Container zwingend nach `/app/s
 ### 5.8 Service Worker und Offline
 
 - `js/app.js` registriert `/service-worker.js` mit Scope `/`.
-- Cache `vmkarte-shell-v24` enthält die App-Shell (`/`, `/karte.html`), CSS/JS, Leaflet, MarkerCluster, `geo-handler.html`, `offline.html`, `js/version.js` und `js/version-check.js`.
+- Cache `vmkarte-shell-v30` enthält die App-Shell (`/`, `/karte.html`), CSS/JS, Leaflet, MarkerCluster, `geo-handler.html`, `offline.html`, `js/version.js` und `js/version-check.js`.
 - Navigationen laufen network-first mit Fallback auf den angeforderten Cache-Eintrag, `/karte.html`, `/` und schließlich `/offline.html`.
 - Statische Assets laufen stale-while-revalidate.
 - `/shared/`, `/login`, `/logout`, `/session-check`, `/_internal/session-check` und `/app-version.json` bleiben network-only. `data-status.json` liegt unter `/shared/` und wird daher nie gecacht.
@@ -429,7 +433,7 @@ Damit die Karte aktualisiert wird, muss der Cron-Container zwingend nach `/app/s
   - `screenshots/screenshot-narrow.png` (390×844, `form_factor: narrow`)
   - Die Screenshots zeigen ausschließlich fiktive Testmarker, keine echten
     Mitgliederdaten.
-- Der Service-Worker-Cache `vmkarte-shell-v24` enthält Manifest, Icons und
+- Der Service-Worker-Cache `vmkarte-shell-v30` enthält Manifest, Icons und
   Screenshots.
 - Chrome-Installability-Check: keine Manifest-, Installability- oder
   Screenshot-Warnungen.
@@ -441,7 +445,7 @@ Damit die Karte aktualisiert wird, muss der Cron-Container zwingend nach `/app/s
 ### 5.10 App-Version und Entwicklungsmodus
 
 - `docker/webserver/www_data/VERSION` ist die gepflegte Versionsquelle
-  (aktuell `3.0.8`).
+  (aktuell `3.1.1`).
 - Das Dockerfile erzeugt beim Build daraus `app-version.json` und
   `js/version.js`; `APP_VERSION` und `BUILD_DATE` können als Build-Args
   überschrieben werden. Ohne Docker gelten die lokalen Dev-Fallbacks `dev`
@@ -1408,6 +1412,12 @@ Die aktuellen `.gitignore`-Einträge:
 !/config/.htpasswd.sample
 !/config/config.json.sample
 !/config/cache_config.json.sample
+!/config/impressum.json.sample
+!/config/legal/
+/config/legal/*
+!/config/legal/*.sample
+!/config/legal/datenschutz.html
+!/config/legal/impressum.html
 /session-*.md
 ```
 
@@ -1445,6 +1455,47 @@ Die früheren Nominatim-Korrekturen (User-Agent, Timeout, Negativ-Cache) bleiben
 ---
 
 ## 16. Geänderte Dateien
+
+### 28.11.2026 (Branch `feature/brouter-route-link`)
+
+- `docker/webserver/www_data/js/brouter.js`: baut die BRouter-Web-URL mit Profil `vm-forum-velomobil-schnell`, optionalem Startpunkt und einer Kartenansicht, die Start und Ziel umfasst.
+- `docker/webserver/www_data/js/profile.js`: baut die Forenprofil-URL aus der Benutzer-ID und validiert sie.
+- `docker/webserver/www_data/js/app.js`: neuer BRouter-Link (Lucide `route`) im Mitglieder-Popup; er ist immer sichtbar. Ein Klick bestimmt bei Bedarf zuerst den Standort und öffnet die Route mit ihm als Startpunkt in einem neuen Tab. Keine Speicherung. Profilbild und Name öffnen das Forenprofil.
+- `docker/webserver/www_data/css/app.css`: dauerhafte Unterstreichung der Popup-Links entfernt; Textlinks unterstreichen bei Hover/Fokus, Icon-Links erhalten einen Hover-Hintergrund; Styling für das BRouter-Icon und den verlinkten Avatar.
+- `docker/webserver/www_data/service-worker.js`: `js/brouter.js` und `js/profile.js` in die App-Shell aufgenommen, Cache auf `vmkarte-shell-v29` erhöht.
+- `tests/frontend/brouter.test.js`: Unit-Tests für URL-Aufbau, Koordinatenreihenfolge, Startpunkt und Validierung.
+- `tests/frontend/profile.test.js`: Unit-Tests für den Forenprofil-Link und die ID-Validierung.
+- `tests/browser/phase9-cdp.mjs`: Regressionstests für Sichtbarkeit, Startpunkt und Standortbestimmung beim Klick auf den BRouter-Link.
+- `docker/webserver/www_data/VERSION`: App-Version auf `3.1.0` erhöht.
+- `config/legal/datenschutz.html` und `config/legal/impressum.html`: von gitignored auf versioniert umgestellt, damit beide Rechtsseiten per `git pull` ausgeliefert werden; Datenschutztext um BRouter-Routenlink samt Standortbestimmung ergänzt.
+- `config/impressum.json` (lokal, gitignored): `updated` auf `2026-11-28` gesetzt.
+- `.gitignore`: `config/legal/datenschutz.html` und `config/legal/impressum.html` wieder aufgenommen.
+- `README.md`, `docs/upgrade-3.0-legal.md`: beide HTML-Rechtsseiten als versioniert dokumentiert; nur die Impressum-Daten bleiben lokal.
+- `docs/upgrade-3.0-legal.md`: Rechte für versionierte HTML-Dateien angepasst (Deploy-User schreibbar, Auth-Container lesbar).
+- `DOKUMENTATION.md`: Popup-Link, Avatar-Link, Link-Stil, Datenschutz-/Gitignore-Hinweise, Dateiliste und Cache-Version aktualisiert.
+- `docker/webserver/www_data/js/app.js`: BRouter-Klick bestimmt den Standort zuerst und öffnet erst danach den Route-Tab. Der bisherige leere Platzhalter-Tab entfällt, weil er den Fokus von der Standortabfrage wegnehmen konnte; bei blockiertem Popup erscheint ein Hinweis.
+- `docker/webserver/www_data/service-worker.js`: Cache auf `vmkarte-shell-v30` erhöht.
+- `docker/webserver/www_data/VERSION`: App-Version auf `3.1.1` erhöht.
+- `tests/browser/phase9-cdp.mjs`: Cache-Prüfung auf `v30`; Regressionstest prüft, dass vor der Standortbestimmung kein Tab geöffnet wird.
+- `DOKUMENTATION.md`: Version und Cache-Version aktualisiert.
+
+### 28.11.2026 (Branch `chore/legal-sample-example`)
+
+- `config/legal/datenschutz.html.sample`: auf ein reines Beispielgerüst reduziert; enthält keine vollständige Datenschutzerklärung mehr.
+- `README.md`, `docs/upgrade-3.0-legal.md`: Hinweis ergänzt, dass die Sample-Dateien nur Beispiele sind und die Datenschutzerklärung betriebsspezifisch ersetzt werden muss.
+- `DOKUMENTATION.md`: Änderung dokumentiert.
+
+### 28.11.2026 (Branch `feature/member-avatar-popup`)
+
+- `docker/webserver/www_data/js/avatar.js`: leitet Avatar-URLs aus der Benutzer-ID ab und validiert ID sowie Größe.
+- `docker/webserver/www_data/js/app.js`: zeigt das Profilbild im Popup; fehlende oder nicht ladbare Bilder werden ausgeblendet (auch offline).
+- `docker/webserver/www_data/css/app.css`: Layout für den runden Avatar neben dem Namen.
+- `docker/webserver/security-headers.conf`: `img-src` erlaubt das Velomobilforum für direkte Profilbild-Abrufe.
+- `docker/webserver/www_data/service-worker.js`: Cache auf `vmkarte-shell-v25` erhöht, `js/avatar.js` aufgenommen.
+- `tests/frontend/avatar.test.js`: Unit-Tests für Pfadbildung und Validierung.
+- `config/legal/datenschutz.html` (lokal, gitignored): direkter Profilbild-Abruf beim Velomobilforum dokumentiert.
+- `docker/webserver/www_data/VERSION`: App-Version auf `3.0.9` erhöht.
+- `DOKUMENTATION.md`: Popup-Verhalten, Dateiliste, Cache-Version und Versionsstand aktualisiert.
 
 ### 14.11.2026 (Branch `fix/map-auto-spiderfy-single-cluster`)
 

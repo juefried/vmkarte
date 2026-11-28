@@ -3,6 +3,8 @@ import { createStatusUi } from './status-ui.js';
 import { validateMembers, parseDataStatus, deriveStatusFromLastModified } from './data.js';
 import { resolveInitialMapState, filterSearchString, FILTER_PARAMS, shouldPersistMapState } from './map-state.js';
 import { HASHTAG_REGEX, HASHTAG_NAME_REGEX } from './hashtags.js';
+import { avatarUrl } from './avatar.js';
+import { forumProfileUrl } from './profile.js';
 import { collectSearchSuggestions, filterSearchSuggestions } from './search-suggestions.js';
 import { filterMembers, resolveSearchMode } from './search-filter.js';
 import {
@@ -18,6 +20,7 @@ import {
 	shouldAdjustSearchView,
 } from './search-fit.js';
 import { describeGeolocationError, GEOLOCATION_OPTIONS } from './location.js';
+import { buildBrouterUrl } from './brouter.js';
 import {
 	AUTO_SPIDERFY_EDGE_MARGIN_PX,
 	AUTO_SPIDERFY_MAX_PINS,
@@ -29,6 +32,12 @@ import { DEV_MODE_KEY, parseAppVersion, isNewVersion, resolveDevMode } from './v
 const DATA_STATUS_URL = 'shared/data-status.json';
 const MEMBERS_URL = 'shared/vmforum_members.json';
 const APP_VERSION_URL = 'app-version.json';
+
+const BROUTER_ICON_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none"'
+	+ ' stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'
+	+ ' aria-hidden="true"><circle cx="6" cy="19" r="3"/>'
+	+ '<path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/>'
+	+ '<circle cx="18" cy="5" r="3"/></svg>';
 
 // Global variables
 var map;
@@ -51,7 +60,8 @@ var suppress_map_state_save_until = 0;
 var last_location = null;
 var location_layer;
 var location_button;
-var location_request_in_progress = false;
+var location_request_promise = null;
+var brouter_open_pending = false;
 
 let members = [];
 let dataStatus = null;
@@ -535,6 +545,88 @@ function format_profile_date(value) {
 	return value.slice(0, 10).split('-').reverse().join('.');
 }
 
+// Hide avatars that are missing or cannot be loaded (offline, no profile image).
+function hide_broken_avatar(popup) {
+	const element = popup.getElement();
+	const image = element && element.querySelector('.member-avatar');
+	if (!image)
+		return;
+
+	const remove = () => {
+		const link = image.closest('.member-avatar-link');
+		(link || image).remove();
+	};
+	if (image.complete && image.naturalWidth === 0)
+		remove();
+	else
+		image.addEventListener('error', remove, { once: true });
+}
+
+function open_in_new_tab(url) {
+	const win = window.open(url, '_blank');
+	if (win)
+		win.opener = null;
+	return win;
+}
+
+// Always ensure a start location, then open BRouter with it.
+async function handle_brouter_click(event) {
+	const target = event.target;
+	if (!target || typeof target.closest !== 'function')
+		return;
+
+	const link = target.closest('a[data-brouter-lat]');
+	if (!link)
+		return;
+
+	event.preventDefault();
+
+	const destination = {
+		lat: link.dataset.brouterLat,
+		lon: link.dataset.brouterLon,
+	};
+
+	const open_route = location => {
+		const url = buildBrouterUrl({
+			start: { lat: location[0], lon: location[1] },
+			destination,
+		});
+		if (!url)
+			return false;
+
+		link.href = url;
+		return Boolean(open_in_new_tab(url));
+	};
+
+	if (brouter_open_pending)
+		return;
+
+	if (last_location) {
+		open_route(last_location);
+		return;
+	}
+
+	// Do not open a placeholder tab here: a new tab takes the focus away from
+	// the page requesting the location, so browsers may defer the permission
+	// prompt or the position update until that page is visible again.
+	brouter_open_pending = true;
+	statusUi.setMessage({ type: 'loading', text: 'Standort wird ermittelt …' });
+
+	try {
+		const location = await determine_current_location();
+		if (open_route(location))
+			statusUi.clearMessage();
+		else
+			statusUi.setMessage({ type: 'info', text: 'Standort bestimmt. Bitte den Route-Link erneut anklicken.', autoHideMs: 0 });
+	}
+	catch (error) {
+		show_location_error(error);
+	}
+	finally {
+		brouter_open_pending = false;
+	}
+}
+
 // Fill the suggestion list with search terms from names, vehicles and hashtags.
 function add_search_suggestions() {
 	all_search_suggestions = collectSearchSuggestions(members);
@@ -858,6 +950,51 @@ function add_vmforum_members({ autoFit = false } = {}) {
 			lon: Number(v.lon),
 			radius: Number(v.radius),
 		});
+		const avatar_url = avatarUrl(v.id, 'm');
+
+		// Build the popup when it opens so the BRouter link reflects the
+		// location state of the current session.
+		const popup_html = () => {
+			const has_location = Array.isArray(last_location);
+			const profile_url = forumProfileUrl(v.id);
+			const brouter_url = buildBrouterUrl({
+				start: has_location ? { lat: last_location[0], lon: last_location[1] } : null,
+				destination: { lat: v.lat, lon: v.lon },
+			});
+			const brouter_label = has_location
+				? 'Route in BRouter planen (Start: mein Standort)'
+				: 'Route in BRouter planen (bestimmt den Standort als Start)';
+
+			const avatar_html = avatar_url
+				? '<img class="member-avatar" src="' + html_escape(avatar_url) + '" alt="" width="36" height="36" loading="lazy" />'
+				: '';
+			const linked_avatar_html = avatar_html && profile_url
+				? '<a class="member-avatar-link" href="' + html_escape(profile_url) + '" target="_blank" rel="noopener" title="Mitglieder-Profil im Forum" aria-label="Profil von ' + html_escape(v.name) + ' im Forum">' + avatar_html + '</a>'
+				: avatar_html;
+
+			return '<div class="member-header">'
+				+ linked_avatar_html
+				+ '<div class="member-title">'
+				+ (profile_url
+					? '<a href="' + html_escape(profile_url) + '" target="_blank" rel="noopener" title="Mitglieder-Profil im Forum"><b>' + html_escape(v.name) + '</b></a>'
+					: '<b>' + html_escape(v.name) + '</b>')
+				+ ' <a class="geo-link" href="geo:' + v.lat + ',' + v.lon + '" title="In Navigations-App öffnen">🌐</a>'
+				+ (brouter_url
+					? ' <a class="brouter-link" href="' + html_escape(brouter_url) + '" target="_blank" rel="noopener" data-brouter-lat="' + html_escape(v.lat) + '" data-brouter-lon="' + html_escape(v.lon) + '" title="' + html_escape(brouter_label) + '" aria-label="' + html_escape(brouter_label) + '">' + BROUTER_ICON_SVG + '</a>'
+					: '')
+				+ '</div>'
+				+ '</div>'
+				+ (v.vm ? '<br /><b>Velomobil:</b> ' + html_escape(v.vm) : '')
+				+ (v.lr ? '<br /><b>Liegerad:</b> ' + html_escape(v.lr) : '')
+				+ (v.tr ? '<br /><b>Trike:</b> ' + html_escape(v.tr) : '')
+				+ (v.other
+					? '<br />' + html_escape(v.other).replace(HASHTAG_REGEX, match => '<a href="karte.html?other=' + encodeURIComponent(match) + '" title="alle mit diesem Hashtag anzeigen">' + match + '</a>')
+					: '')
+				+ '<br /><span class="stand" title="Letzter Profilabruf: '
+				+ html_escape(v.profile_updated_at || 'unbekannt')
+				+ '">Stand: ' + format_profile_date(v.profile_updated_at) + '</span>';
+		};
+
 		markers.addLayer(
 			L
 			// Add the marker on the member’s address.
@@ -877,23 +1014,11 @@ function add_vmforum_members({ autoFit = false } = {}) {
 
 			// Format the popup.
 			.bindPopup(
-				'<a href="https://www.velomobilforum.de/forum/index.php?members/'
-				+ v.id
-				+ '/" target="_blank" rel="noopener" title="Mitglieder-Profil im Forum"><b>'
-				+ html_escape(v.name)
-				+ '</b></a>'
-				+ ' <a href="geo:' + v.lat + ',' + v.lon + '" title="Koordinaten, z.B. für BRouter">🌐</a>'
-				+ (v.vm ? '<br /><b>Velomobil:</b> ' + html_escape(v.vm) : '')
-				+ (v.lr ? '<br /><b>Liegerad:</b> ' + html_escape(v.lr) : '')
-				+ (v.tr ? '<br /><b>Trike:</b> ' + html_escape(v.tr) : '')
-				+ (v.other
-					? '<br />' + html_escape(v.other).replace(HASHTAG_REGEX, match => '<a href="karte.html?other=' + encodeURIComponent(match) + '" title="alle mit diesem Hashtag anzeigen">' + match + '</a>')
-					: '')
-				+ '<br /><span class="stand" title="Letzter Profilabruf: '
-				+ html_escape(v.profile_updated_at || 'unbekannt')
-				+ '">Stand: ' + format_profile_date(v.profile_updated_at) + '</span>',
+				popup_html,
 				{ 'closeOnEscapeKey': true }	// Seems to be broken.
 				)
+			// Hide missing avatars, e.g. for members without a profile image or when offline.
+			.on('popupopen', e => hide_broken_avatar(e.popup))
 			// Close popup when Escape key is pressed.
 			.on('keydown', e => e.originalEvent.key === 'Escape' && e.target.closePopup() )
 
@@ -986,37 +1111,57 @@ function show_position(position) {
 	map.setView([latitude, longitude], Math.max(map.getZoom(), 14));
 }
 
-function request_location() {
-	if (location_request_in_progress)
-		return;
+function determine_current_location() {
+	if (last_location)
+		return Promise.resolve(last_location);
+	if (location_request_promise)
+		return location_request_promise;
 
-	if (!navigator.geolocation) {
-		statusUi.setMessage({ type: 'error', text: 'Dieser Browser unterstützt keine Standortbestimmung.' });
-		return;
-	}
+	location_request_promise = new Promise((resolve, reject) => {
+		if (!navigator.geolocation) {
+			const error = new Error('Geolocation not supported');
+			error.unsupported = true;
+			reject(error);
+			return;
+		}
 
-	location_request_in_progress = true;
-	set_location_busy(true);
-
-	const handle_error = error => {
-		location_request_in_progress = false;
+		try {
+			navigator.geolocation.getCurrentPosition(
+				position => {
+					show_position(position);
+					resolve(last_location);
+				},
+				reject,
+				GEOLOCATION_OPTIONS,
+			);
+		}
+		catch (error) {
+			reject(error);
+		}
+	}).finally(() => {
+		location_request_promise = null;
 		set_location_busy(false);
-		statusUi.setMessage({ type: 'error', text: describeGeolocationError(error) });
-	};
+	});
 
+	set_location_busy(true);
+	return location_request_promise;
+}
+
+function show_location_error(error) {
+	statusUi.setMessage({
+		type: 'error',
+		text: error && error.unsupported
+			? 'Dieser Browser unterstützt keine Standortbestimmung.'
+			: describeGeolocationError(error),
+	});
+}
+
+async function request_location() {
 	try {
-		navigator.geolocation.getCurrentPosition(
-			position => {
-				location_request_in_progress = false;
-				set_location_busy(false);
-				show_position(position);
-			},
-			handle_error,
-			GEOLOCATION_OPTIONS,
-		);
+		await determine_current_location();
 	}
 	catch (error) {
-		handle_error(error);
+		show_location_error(error);
 	}
 }
 
@@ -1045,6 +1190,7 @@ async function create_map() {
 
 	L.DomEvent.on(document.getElementById('reset_button'), 'click', reset_search);
 	L.DomEvent.on(document.getElementById('logout_button'), 'click', logout);
+	document.addEventListener('click', handle_brouter_click);
 
 	// Make the map container cover the whole browser window.
 	resize_map_to_full_window();

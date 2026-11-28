@@ -23,19 +23,22 @@ config/
   impressum.json          # persönliche Daten, gitignored
   impressum.json.sample   # Vorlage
   legal/
-    impressum.html        # gemounteter Text, gitignored
-    impressum.html.sample # Vorlage
-    datenschutz.html
-    datenschutz.html.sample
+    impressum.html        # versioniert, wird per Git ausgeliefert
+    impressum.html.sample # Beispiel/Gerüst
+    datenschutz.html      # versioniert, wird per Git ausgeliefert
+    datenschutz.html.sample # Beispiel/Gerüst, kein fertiger Rechtstext
 ```
 
 ## Konfiguration anlegen
 
 ```bash
 cp config/impressum.json.sample config/impressum.json
-cp config/legal/impressum.html.sample config/legal/impressum.html
-cp config/legal/datenschutz.html.sample config/legal/datenschutz.html
 ```
+
+`config/legal/datenschutz.html` und `config/legal/impressum.html` sind bereits
+versioniert und werden per Git ausgeliefert. Beide Rechtstexte sind an den
+tatsächlichen Betrieb anzupassen und rechtlich zu prüfen. Die `.sample`-Dateien
+bleiben generische Vorlagen.
 
 `config/impressum.json` ausfüllen:
 
@@ -61,8 +64,12 @@ Rechte für den Auth-Container (UID/GID `10001`):
 ```bash
 chown 10001:10001 config/impressum.json
 chmod 600 config/impressum.json
-chown -R 10001:10001 config/legal
-chmod 600 config/legal/*.html
+
+# Die HTML-Dateien sind versioniert und werden per git pull aktualisiert.
+# Sie gehören dem Deploy-User und müssen für den Auth-Container lesbar sein.
+chown -R "$(id -un)":"$(id -g)" config/legal
+chmod 755 config/legal
+chmod 644 config/legal/*.html
 ```
 
 ## Compose
@@ -182,8 +189,10 @@ Im Browser prüfen:
 2. Seite neu laden.
 
 Die Dateien werden bei jedem Aufruf gelesen. Ein Rebuild oder Neustart ist nicht
-nötig. Änderungen an `config/impressum.json` (persönliche Daten) werden beim
-Start geladen; dafür reicht:
+nötig. Änderungen an den versionierten Dateien `config/legal/datenschutz.html`
+und `config/legal/impressum.html` kommen per `git pull` an. Änderungen an
+`config/impressum.json` (persönliche Daten) werden beim Start geladen; dafür
+reicht:
 
 ```bash
 docker compose restart auth
