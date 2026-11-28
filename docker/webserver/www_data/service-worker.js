@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vmkarte-shell-v25';
+const CACHE_NAME = 'vmkarte-shell-v30';
 
 const SHELL_URLS = [
 	'/',
@@ -15,6 +15,7 @@ const SHELL_URLS = [
 	'/css/app.css',
 	'/js/app.js',
 	'/js/avatar.js',
+	'/js/brouter.js',
 	'/js/cluster-auto-spiderfy.js',
 	'/js/data.js',
 	'/js/hashtags.js',
@@ -25,6 +26,7 @@ const SHELL_URLS = [
 	'/js/search-fit.js',
 	'/js/search-suggestions.js',
 	'/js/location.js',
+	'/js/profile.js',
 	'/js/version.js',
 	'/js/version-check.js',
 	'/js/legal-links.js',
