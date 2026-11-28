@@ -72,22 +72,22 @@ Fehlende Datei oder fehlende Werte verwenden diese Defaults. Die TTL wird pro Ca
 
 Die Loginseite, die Karte und die Offline-Seite können klein auf Impressum und
 Datenschutzerklärung verlinken. Die persönlichen Betreiberdaten stehen nicht im
-Repository, sondern in `config/impressum.json` (gitignored). Die Texte liegen
-als gemountete HTML-Fragmente unter `config/legal/`.
+Repository, sondern in `config/impressum.json` (gitignored). Die
+Datenschutzerklärung liegt versioniert in `config/legal/datenschutz.html` und
+wird per Git ausgeliefert; das Impressum bleibt als lokales HTML-Fragment unter
+`config/legal/impressum.html` (gitignored).
 
-Beispieldateien:
+Lokale Dateien anlegen:
 
 ```bash
 cp config/impressum.json.sample config/impressum.json
 cp config/legal/impressum.html.sample config/legal/impressum.html
-cp config/legal/datenschutz.html.sample config/legal/datenschutz.html
 ```
 
-Die `.sample`-Dateien sind nur Beispiele bzw. Gerüste. Insbesondere
-`datenschutz.html.sample` ist kein fertiger Rechtstext und muss vor dem
-produktiven Einsatz vollständig an den tatsächlichen Betrieb angepasst und
-rechtlich geprüft werden. Die bearbeiteten Dateien unter `config/legal/`
-bleiben gitignored.
+`datenschutz.html.sample` bleibt eine generische Vorlage; für den Betrieb gilt
+die versionierte `config/legal/datenschutz.html`. Änderungen daran werden per
+`git pull` ausgeliefert. Die Datenschutzerklärung ist an den tatsächlichen
+Betrieb anzupassen und rechtlich zu prüfen.
 
 Danach `config/impressum.json` ausfüllen und den Auth-Container mit dem Secret
 `imprint` sowie dem read-only Mount `./config/legal:/app/legal:ro` starten.

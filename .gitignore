@@ -179,6 +179,7 @@ cython_debug/
 !/config/legal/
 /config/legal/*
 !/config/legal/*.sample
+!/config/legal/datenschutz.html
 
 # Local session logs
 /session-*.md
