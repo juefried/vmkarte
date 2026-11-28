@@ -1471,6 +1471,7 @@ Die früheren Nominatim-Korrekturen (User-Agent, Timeout, Negativ-Cache) bleiben
 - `config/impressum.json` (lokal, gitignored): `updated` auf `2026-11-28` gesetzt.
 - `.gitignore`: `config/legal/datenschutz.html` und `config/legal/impressum.html` wieder aufgenommen.
 - `README.md`, `docs/upgrade-3.0-legal.md`: beide HTML-Rechtsseiten als versioniert dokumentiert; nur die Impressum-Daten bleiben lokal.
+- `docs/upgrade-3.0-legal.md`: Rechte für versionierte HTML-Dateien angepasst (Deploy-User schreibbar, Auth-Container lesbar).
 - `DOKUMENTATION.md`: Popup-Link, Avatar-Link, Link-Stil, Datenschutz-/Gitignore-Hinweise, Dateiliste und Cache-Version aktualisiert.
 
 ### 28.11.2026 (Branch `chore/legal-sample-example`)

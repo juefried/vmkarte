@@ -64,8 +64,12 @@ Rechte für den Auth-Container (UID/GID `10001`):
 ```bash
 chown 10001:10001 config/impressum.json
 chmod 600 config/impressum.json
-chown -R 10001:10001 config/legal
-chmod 600 config/legal/*.html
+
+# Die HTML-Dateien sind versioniert und werden per git pull aktualisiert.
+# Sie gehören dem Deploy-User und müssen für den Auth-Container lesbar sein.
+chown -R "$(id -un)":"$(id -g)" config/legal
+chmod 755 config/legal
+chmod 644 config/legal/*.html
 ```
 
 ## Compose
