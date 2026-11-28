@@ -399,7 +399,7 @@ Damit die Karte aktualisiert wird, muss der Cron-Container zwingend nach `/app/s
 ### 5.8 Service Worker und Offline
 
 - `js/app.js` registriert `/service-worker.js` mit Scope `/`.
-- Cache `vmkarte-shell-v29` enthält die App-Shell (`/`, `/karte.html`), CSS/JS, Leaflet, MarkerCluster, `geo-handler.html`, `offline.html`, `js/version.js` und `js/version-check.js`.
+- Cache `vmkarte-shell-v30` enthält die App-Shell (`/`, `/karte.html`), CSS/JS, Leaflet, MarkerCluster, `geo-handler.html`, `offline.html`, `js/version.js` und `js/version-check.js`.
 - Navigationen laufen network-first mit Fallback auf den angeforderten Cache-Eintrag, `/karte.html`, `/` und schließlich `/offline.html`.
 - Statische Assets laufen stale-while-revalidate.
 - `/shared/`, `/login`, `/logout`, `/session-check`, `/_internal/session-check` und `/app-version.json` bleiben network-only. `data-status.json` liegt unter `/shared/` und wird daher nie gecacht.
@@ -433,7 +433,7 @@ Damit die Karte aktualisiert wird, muss der Cron-Container zwingend nach `/app/s
   - `screenshots/screenshot-narrow.png` (390×844, `form_factor: narrow`)
   - Die Screenshots zeigen ausschließlich fiktive Testmarker, keine echten
     Mitgliederdaten.
-- Der Service-Worker-Cache `vmkarte-shell-v29` enthält Manifest, Icons und
+- Der Service-Worker-Cache `vmkarte-shell-v30` enthält Manifest, Icons und
   Screenshots.
 - Chrome-Installability-Check: keine Manifest-, Installability- oder
   Screenshot-Warnungen.
@@ -445,7 +445,7 @@ Damit die Karte aktualisiert wird, muss der Cron-Container zwingend nach `/app/s
 ### 5.10 App-Version und Entwicklungsmodus
 
 - `docker/webserver/www_data/VERSION` ist die gepflegte Versionsquelle
-  (aktuell `3.1.0`).
+  (aktuell `3.1.1`).
 - Das Dockerfile erzeugt beim Build daraus `app-version.json` und
   `js/version.js`; `APP_VERSION` und `BUILD_DATE` können als Build-Args
   überschrieben werden. Ohne Docker gelten die lokalen Dev-Fallbacks `dev`
@@ -1465,7 +1465,7 @@ Die früheren Nominatim-Korrekturen (User-Agent, Timeout, Negativ-Cache) bleiben
 - `docker/webserver/www_data/service-worker.js`: `js/brouter.js` und `js/profile.js` in die App-Shell aufgenommen, Cache auf `vmkarte-shell-v29` erhöht.
 - `tests/frontend/brouter.test.js`: Unit-Tests für URL-Aufbau, Koordinatenreihenfolge, Startpunkt und Validierung.
 - `tests/frontend/profile.test.js`: Unit-Tests für den Forenprofil-Link und die ID-Validierung.
-- `tests/browser/phase9-cdp.mjs`: Cache-Prüfung auf `v29` und Regressionstests für Sichtbarkeit, Startpunkt und Standortbestimmung beim Klick auf den BRouter-Link.
+- `tests/browser/phase9-cdp.mjs`: Regressionstests für Sichtbarkeit, Startpunkt und Standortbestimmung beim Klick auf den BRouter-Link.
 - `docker/webserver/www_data/VERSION`: App-Version auf `3.1.0` erhöht.
 - `config/legal/datenschutz.html` und `config/legal/impressum.html`: von gitignored auf versioniert umgestellt, damit beide Rechtsseiten per `git pull` ausgeliefert werden; Datenschutztext um BRouter-Routenlink samt Standortbestimmung ergänzt.
 - `config/impressum.json` (lokal, gitignored): `updated` auf `2026-11-28` gesetzt.
@@ -1473,6 +1473,11 @@ Die früheren Nominatim-Korrekturen (User-Agent, Timeout, Negativ-Cache) bleiben
 - `README.md`, `docs/upgrade-3.0-legal.md`: beide HTML-Rechtsseiten als versioniert dokumentiert; nur die Impressum-Daten bleiben lokal.
 - `docs/upgrade-3.0-legal.md`: Rechte für versionierte HTML-Dateien angepasst (Deploy-User schreibbar, Auth-Container lesbar).
 - `DOKUMENTATION.md`: Popup-Link, Avatar-Link, Link-Stil, Datenschutz-/Gitignore-Hinweise, Dateiliste und Cache-Version aktualisiert.
+- `docker/webserver/www_data/js/app.js`: BRouter-Klick bestimmt den Standort zuerst und öffnet erst danach den Route-Tab. Der bisherige leere Platzhalter-Tab entfällt, weil er den Fokus von der Standortabfrage wegnehmen konnte; bei blockiertem Popup erscheint ein Hinweis.
+- `docker/webserver/www_data/service-worker.js`: Cache auf `vmkarte-shell-v30` erhöht.
+- `docker/webserver/www_data/VERSION`: App-Version auf `3.1.1` erhöht.
+- `tests/browser/phase9-cdp.mjs`: Cache-Prüfung auf `v30`; Regressionstest prüft, dass vor der Standortbestimmung kein Tab geöffnet wird.
+- `DOKUMENTATION.md`: Version und Cache-Version aktualisiert.
 
 ### 28.11.2026 (Branch `chore/legal-sample-example`)
 

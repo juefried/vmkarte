@@ -61,6 +61,7 @@ var last_location = null;
 var location_layer;
 var location_button;
 var location_request_promise = null;
+var brouter_open_pending = false;
 
 let members = [];
 let dataStatus = null;
@@ -585,46 +586,44 @@ async function handle_brouter_click(event) {
 		lon: link.dataset.brouterLon,
 	};
 
-	const route_url = location => buildBrouterUrl({
-		start: { lat: location[0], lon: location[1] },
-		destination,
-	});
+	const open_route = location => {
+		const url = buildBrouterUrl({
+			start: { lat: location[0], lon: location[1] },
+			destination,
+		});
+		if (!url)
+			return false;
+
+		link.href = url;
+		return Boolean(open_in_new_tab(url));
+	};
+
+	if (brouter_open_pending)
+		return;
 
 	if (last_location) {
-		const url = route_url(last_location);
-		if (url) {
-			link.href = url;
-			open_in_new_tab(url);
-		}
+		open_route(last_location);
 		return;
 	}
 
-	// Open a placeholder tab synchronously so the browser keeps the user
-	// gesture while the location is requested, then navigate it to the route.
-	const pending = open_in_new_tab('');
+	// Do not open a placeholder tab here: a new tab takes the focus away from
+	// the page requesting the location, so browsers may defer the permission
+	// prompt or the position update until that page is visible again.
+	brouter_open_pending = true;
+	statusUi.setMessage({ type: 'loading', text: 'Standort wird ermittelt …' });
 
 	try {
 		const location = await determine_current_location();
-		const url = route_url(location);
-		if (!url) {
-			if (pending && !pending.closed)
-				pending.close();
-			return;
-		}
-
-		link.href = url;
-		if (pending && !pending.closed)
-			pending.location.replace(url);
-		else {
-			const opened = open_in_new_tab(url);
-			if (!opened)
-				statusUi.setMessage({ type: 'info', text: 'Standort bestimmt. Bitte den Route-Link erneut anklicken.', autoHideMs: 0 });
-		}
+		if (open_route(location))
+			statusUi.clearMessage();
+		else
+			statusUi.setMessage({ type: 'info', text: 'Standort bestimmt. Bitte den Route-Link erneut anklicken.', autoHideMs: 0 });
 	}
 	catch (error) {
-		if (pending && !pending.closed)
-			pending.close();
 		show_location_error(error);
+	}
+	finally {
+		brouter_open_pending = false;
 	}
 }
 

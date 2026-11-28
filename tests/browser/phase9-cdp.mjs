@@ -526,8 +526,8 @@ async function main() {
 	await waitFor(`caches.keys().then(keys => keys.some(key => key.startsWith('vmkarte-')))`, 'app shell cache');
 	assert.equal(await cacheContains('/app-version.json'), false);
 	const serviceWorkerSource = await (await fetch(ORIGIN + '/service-worker.js')).text();
-	assert.ok(serviceWorkerSource.includes("const CACHE_NAME = 'vmkarte-shell-v29';"));
-	check.pass('Service Worker installiert, Cache ist v29 und app-version.json bleibt network-only');
+	assert.ok(serviceWorkerSource.includes("const CACHE_NAME = 'vmkarte-shell-v30';"));
+	check.pass('Service Worker installiert, Cache ist v30 und app-version.json bleibt network-only');
 
 	// 3. ?dev=1 disables the service worker, removes caches and skips the version check.
 	appVersion = { version: '9.9.9', buildDate: '2026-11-07T10:00:00Z' };
@@ -637,9 +637,11 @@ async function main() {
 	await openFixture(locationMembers, 'other=%23loc');
 	await evaluate(`(() => {
 		window.__openedUrls = [];
+		window.__events = [];
 		window.__geoCallCount = 0;
 		window.open = url => {
 			window.__openedUrls.push(url);
+			window.__events.push('open:' + url);
 			return {
 				opener: null,
 				closed: false,
@@ -649,6 +651,7 @@ async function main() {
 		const proto = Object.getPrototypeOf(navigator.geolocation);
 		proto.getCurrentPosition = success => {
 			window.__geoCallCount += 1;
+			window.__events.push('geo');
 			success({ coords: { latitude: 52.5, longitude: 13.4, accuracy: 25 } });
 		};
 	})()`);
@@ -656,8 +659,23 @@ async function main() {
 	await evaluate(`document.querySelector(${JSON.stringify(brouterSelector)}).click()`);
 	await waitFor(`window.__openedUrls.some(url => url.includes('lonlats=13.4,52.5|13.41,52.51'))`, 'route opened with start after location');
 	assert.equal(await evaluate(`window.__geoCallCount >= 1`), true);
+	assert.equal(await evaluate(`window.__events[0] === 'geo'`), true);
+	assert.equal(await evaluate(`window.__openedUrls.length`), 1);
+	assert.equal(await evaluate(`window.__openedUrls.some(url => url === '')`), false);
 	assert.equal(await evaluate(`document.querySelector('.location-marker') !== null`), true);
 	check.pass('Klick auf den BRouter-Link bestimmt die Position und öffnet die Route mit Startpunkt');
+
+	// 7c. A blocked popup after the location request shows a hint instead of a blank tab.
+	await openFixture(locationMembers, 'other=%23loc');
+	await evaluate(`(() => {
+		window.open = () => null;
+		const proto = Object.getPrototypeOf(navigator.geolocation);
+		proto.getCurrentPosition = success => success({ coords: { latitude: 52.5, longitude: 13.4, accuracy: 25 } });
+	})()`);
+	await openMarkerPopup();
+	await evaluate(`document.querySelector(${JSON.stringify(brouterSelector)}).click()`);
+	await waitFor(`document.getElementById('data_message').textContent.includes('erneut anklicken')`, 'popup blocked hint');
+	check.pass('Blockierter Route-Tab nach Standortbestimmung zeigt einen Hinweis');
 
 	// 8. A single small cluster opens automatically; a map click closes it.
 	await openFixture(singleClusterMembers, 'other=%23single');

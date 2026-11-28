@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vmkarte-shell-v29';
+const CACHE_NAME = 'vmkarte-shell-v30';
 
 const SHELL_URLS = [
 	'/',
