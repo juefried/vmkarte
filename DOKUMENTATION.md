@@ -1446,6 +1446,12 @@ Die früheren Nominatim-Korrekturen (User-Agent, Timeout, Negativ-Cache) bleiben
 
 ## 16. Geänderte Dateien
 
+### 28.11.2026 (Branch `chore/legal-sample-example`)
+
+- `config/legal/datenschutz.html.sample`: auf ein reines Beispielgerüst reduziert; enthält keine vollständige Datenschutzerklärung mehr.
+- `README.md`, `docs/upgrade-3.0-legal.md`: Hinweis ergänzt, dass die Sample-Dateien nur Beispiele sind und die Datenschutzerklärung betriebsspezifisch ersetzt werden muss.
+- `DOKUMENTATION.md`: Änderung dokumentiert.
+
 ### 28.11.2026 (Branch `feature/member-avatar-popup`)
 
 - `docker/webserver/www_data/js/avatar.js`: leitet Avatar-URLs aus der Benutzer-ID ab und validiert ID sowie Größe.
@@ -1454,7 +1460,7 @@ Die früheren Nominatim-Korrekturen (User-Agent, Timeout, Negativ-Cache) bleiben
 - `docker/webserver/security-headers.conf`: `img-src` erlaubt das Velomobilforum für direkte Profilbild-Abrufe.
 - `docker/webserver/www_data/service-worker.js`: Cache auf `vmkarte-shell-v25` erhöht, `js/avatar.js` aufgenommen.
 - `tests/frontend/avatar.test.js`: Unit-Tests für Pfadbildung und Validierung.
-- `config/legal/datenschutz.html.sample`: direkter Profilbild-Abruf beim Velomobilforum dokumentiert.
+- `config/legal/datenschutz.html` (lokal, gitignored): direkter Profilbild-Abruf beim Velomobilforum dokumentiert.
 - `docker/webserver/www_data/VERSION`: App-Version auf `3.0.9` erhöht.
 - `DOKUMENTATION.md`: Popup-Verhalten, Dateiliste, Cache-Version und Versionsstand aktualisiert.
 
