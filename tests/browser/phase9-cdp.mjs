@@ -523,8 +523,8 @@ async function main() {
 	await waitFor(`caches.keys().then(keys => keys.some(key => key.startsWith('vmkarte-')))`, 'app shell cache');
 	assert.equal(await cacheContains('/app-version.json'), false);
 	const serviceWorkerSource = await (await fetch(ORIGIN + '/service-worker.js')).text();
-	assert.ok(serviceWorkerSource.includes("const CACHE_NAME = 'vmkarte-shell-v25';"));
-	check.pass('Service Worker installiert, Cache ist v25 und app-version.json bleibt network-only');
+	assert.ok(serviceWorkerSource.includes("const CACHE_NAME = 'vmkarte-shell-v26';"));
+	check.pass('Service Worker installiert, Cache ist v26 und app-version.json bleibt network-only');
 
 	// 3. ?dev=1 disables the service worker, removes caches and skips the version check.
 	appVersion = { version: '9.9.9', buildDate: '2026-11-07T10:00:00Z' };
@@ -604,7 +604,14 @@ async function main() {
 	assert.equal(await evaluate(`document.querySelector(${JSON.stringify(profileSelector)}).relList.contains('noopener')`), true);
 	assert.equal(await evaluate(`document.querySelector('.leaflet-popup-content a[href^="karte.html?other="]').getAttribute('target')`), null);
 	assert.equal(await evaluate(`document.querySelector('.leaflet-popup-content a[href^="geo:"]').getAttribute('target')`), null);
-	check.pass('Forenprofil-Links öffnen in einem neuen Tab; Hashtag- und geo-Links bleiben im selben Tab');
+	const brouterSelector = '.leaflet-popup-content a.brouter-link';
+	assert.equal(await evaluate(`Boolean(document.querySelector(${JSON.stringify(brouterSelector)}))`), true);
+	assert.equal(await evaluate(`document.querySelector(${JSON.stringify(brouterSelector)}).target`), '_blank');
+	assert.equal(await evaluate(`document.querySelector(${JSON.stringify(brouterSelector)}).relList.contains('noopener')`), true);
+	assert.equal(await evaluate(`document.querySelector(${JSON.stringify(brouterSelector)}).href.startsWith('https://brouter.de/brouter-web/#')`), true);
+	assert.equal(await evaluate(`document.querySelector(${JSON.stringify(brouterSelector)}).href.includes('profile=vm-forum-velomobil-schnell')`), true);
+	assert.equal(await evaluate(`Boolean(document.querySelector(${JSON.stringify(brouterSelector + ' svg')}))`), true);
+	check.pass('Forenprofil- und BRouter-Links öffnen in einem neuen Tab; Hashtag- und geo-Links bleiben im selben Tab');
 
 	// 8. A single small cluster opens automatically; a map click closes it.
 	await openFixture(singleClusterMembers, 'other=%23single');

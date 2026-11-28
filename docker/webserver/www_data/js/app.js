@@ -19,6 +19,7 @@ import {
 	shouldAdjustSearchView,
 } from './search-fit.js';
 import { describeGeolocationError, GEOLOCATION_OPTIONS } from './location.js';
+import { buildBrouterUrl } from './brouter.js';
 import {
 	AUTO_SPIDERFY_EDGE_MARGIN_PX,
 	AUTO_SPIDERFY_MAX_PINS,
@@ -30,6 +31,12 @@ import { DEV_MODE_KEY, parseAppVersion, isNewVersion, resolveDevMode } from './v
 const DATA_STATUS_URL = 'shared/data-status.json';
 const MEMBERS_URL = 'shared/vmforum_members.json';
 const APP_VERSION_URL = 'app-version.json';
+
+const BROUTER_ICON_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none"'
+	+ ' stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'
+	+ ' aria-hidden="true"><circle cx="6" cy="19" r="3"/>'
+	+ '<path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/>'
+	+ '<circle cx="18" cy="5" r="3"/></svg>';
 
 // Global variables
 var map;
@@ -550,6 +557,50 @@ function hide_broken_avatar(popup) {
 		image.addEventListener('error', remove, { once: true });
 }
 
+// Keep the BRouter link in sync with the location determined in this session.
+function update_brouter_link(popup) {
+	const element = popup.getElement();
+	const link = element && element.querySelector('a[data-brouter-lat]');
+	if (!link)
+		return;
+
+	const url = buildBrouterUrl({
+		start: last_location ? { lat: last_location[0], lon: last_location[1] } : null,
+		destination: { lat: link.dataset.brouterLat, lon: link.dataset.brouterLon },
+	});
+	if (!url)
+		return;
+
+	link.href = url;
+	const label = last_location
+		? 'Route in BRouter planen (Start: mein Standort)'
+		: 'Route in BRouter planen';
+	link.title = label;
+	link.setAttribute('aria-label', label);
+}
+
+// Open BRouter with the session location as start when it has been determined.
+// Without a location the normal link already opens the destination only.
+function handle_brouter_click(event) {
+	const target = event.target;
+	if (!target || typeof target.closest !== 'function')
+		return;
+
+	const link = target.closest('a[data-brouter-lat]');
+	if (!link || !last_location)
+		return;
+
+	const url = buildBrouterUrl({
+		start: { lat: last_location[0], lon: last_location[1] },
+		destination: { lat: link.dataset.brouterLat, lon: link.dataset.brouterLon },
+	});
+	if (!url)
+		return;
+
+	event.preventDefault();
+	window.open(url, '_blank', 'noopener');
+}
+
 // Fill the suggestion list with search terms from names, vehicles and hashtags.
 function add_search_suggestions() {
 	all_search_suggestions = collectSearchSuggestions(members);
@@ -874,6 +925,7 @@ function add_vmforum_members({ autoFit = false } = {}) {
 			radius: Number(v.radius),
 		});
 		const avatar_url = avatarUrl(v.id, 'm');
+		const brouter_url = buildBrouterUrl({ destination: { lat: v.lat, lon: v.lon } });
 		markers.addLayer(
 			L
 			// Add the marker on the member’s address.
@@ -902,7 +954,11 @@ function add_vmforum_members({ autoFit = false } = {}) {
 				+ '/" target="_blank" rel="noopener" title="Mitglieder-Profil im Forum"><b>'
 				+ html_escape(v.name)
 				+ '</b></a>'
-				+ ' <a href="geo:' + v.lat + ',' + v.lon + '" title="Koordinaten, z.B. für BRouter">🌐</a></div>'
+				+ ' <a href="geo:' + v.lat + ',' + v.lon + '" title="In Navigations-App öffnen">🌐</a>'
+				+ (brouter_url
+					? ' <a class="brouter-link" href="' + html_escape(brouter_url) + '" target="_blank" rel="noopener" data-brouter-lat="' + html_escape(v.lat) + '" data-brouter-lon="' + html_escape(v.lon) + '" title="Route in BRouter planen" aria-label="Route in BRouter planen">' + BROUTER_ICON_SVG + '</a>'
+					: '')
+				+ '</div>'
 				+ '</div>'
 				+ (v.vm ? '<br /><b>Velomobil:</b> ' + html_escape(v.vm) : '')
 				+ (v.lr ? '<br /><b>Liegerad:</b> ' + html_escape(v.lr) : '')
@@ -916,7 +972,10 @@ function add_vmforum_members({ autoFit = false } = {}) {
 				{ 'closeOnEscapeKey': true }	// Seems to be broken.
 				)
 			// Hide missing avatars, e.g. for members without a profile image or when offline.
-			.on('popupopen', e => hide_broken_avatar(e.popup))
+			.on('popupopen', e => {
+				hide_broken_avatar(e.popup);
+				update_brouter_link(e.popup);
+			})
 			// Close popup when Escape key is pressed.
 			.on('keydown', e => e.originalEvent.key === 'Escape' && e.target.closePopup() )
 
@@ -1068,6 +1127,7 @@ async function create_map() {
 
 	L.DomEvent.on(document.getElementById('reset_button'), 'click', reset_search);
 	L.DomEvent.on(document.getElementById('logout_button'), 'click', logout);
+	document.addEventListener('click', handle_brouter_click);
 
 	// Make the map container cover the whole browser window.
 	resize_map_to_full_window();
