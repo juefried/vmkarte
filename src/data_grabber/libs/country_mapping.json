@@ -58,7 +58,8 @@
     "Granges",
     "Luzern",
     "Lausanne",
-    "Winterthur"
+    "Winterthur",
+    "Rüfenacht"
   ],
   "cz": [
     "CZ",
@@ -73,7 +74,8 @@
     "D",
     "DE",
     "Deutschland",
-    "Germany"
+    "Germany",
+    "Holsteinische Schweiz"
   ],
   "dk": [
     "DK",
@@ -81,12 +83,13 @@
     "Denmark",
     "Danmark",
     "Kopenhagen",
-    "Arhus",
-    "Rye"
+    "Arhus"
   ],
   "es": [
     "Spanien",
     "Spain",
+    "España",
+    "Espana",
     "Madrid",
     "Barcelona",
     "Malaga",
@@ -193,6 +196,7 @@
     "Dronten",
     "Rotterdam",
     "Den Haag",
+    "s-gravenhage",
     "Venlo",
     "Groningen",
     "Utrecht",
