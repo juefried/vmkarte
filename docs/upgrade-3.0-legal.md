@@ -23,7 +23,7 @@ config/
   impressum.json          # persönliche Daten, gitignored
   impressum.json.sample   # Vorlage
   legal/
-    impressum.html        # gemounteter Text, gitignored
+    impressum.html        # versioniert, wird per Git ausgeliefert
     impressum.html.sample # Beispiel/Gerüst
     datenschutz.html      # versioniert, wird per Git ausgeliefert
     datenschutz.html.sample # Beispiel/Gerüst, kein fertiger Rechtstext
@@ -33,13 +33,12 @@ config/
 
 ```bash
 cp config/impressum.json.sample config/impressum.json
-cp config/legal/impressum.html.sample config/legal/impressum.html
 ```
 
-`config/legal/datenschutz.html` ist bereits versioniert und wird per Git
-ausgeliefert. Die Datenschutzerklärung ist an den tatsächlichen Betrieb
-anzupassen und rechtlich zu prüfen. `datenschutz.html.sample` bleibt eine
-generische Vorlage.
+`config/legal/datenschutz.html` und `config/legal/impressum.html` sind bereits
+versioniert und werden per Git ausgeliefert. Beide Rechtstexte sind an den
+tatsächlichen Betrieb anzupassen und rechtlich zu prüfen. Die `.sample`-Dateien
+bleiben generische Vorlagen.
 
 `config/impressum.json` ausfüllen:
 
@@ -186,9 +185,10 @@ Im Browser prüfen:
 2. Seite neu laden.
 
 Die Dateien werden bei jedem Aufruf gelesen. Ein Rebuild oder Neustart ist nicht
-nötig. Änderungen an der versionierten `config/legal/datenschutz.html` kommen per
-`git pull` an. Änderungen an `config/impressum.json` (persönliche Daten) werden
-beim Start geladen; dafür reicht:
+nötig. Änderungen an den versionierten Dateien `config/legal/datenschutz.html`
+und `config/legal/impressum.html` kommen per `git pull` an. Änderungen an
+`config/impressum.json` (persönliche Daten) werden beim Start geladen; dafür
+reicht:
 
 ```bash
 docker compose restart auth

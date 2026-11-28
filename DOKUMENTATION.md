@@ -1417,6 +1417,7 @@ Die aktuellen `.gitignore`-Einträge:
 /config/legal/*
 !/config/legal/*.sample
 !/config/legal/datenschutz.html
+!/config/legal/impressum.html
 /session-*.md
 ```
 
@@ -1466,10 +1467,10 @@ Die früheren Nominatim-Korrekturen (User-Agent, Timeout, Negativ-Cache) bleiben
 - `tests/frontend/profile.test.js`: Unit-Tests für den Forenprofil-Link und die ID-Validierung.
 - `tests/browser/phase9-cdp.mjs`: Cache-Prüfung auf `v29` und Regressionstests für Sichtbarkeit, Startpunkt und Standortbestimmung beim Klick auf den BRouter-Link.
 - `docker/webserver/www_data/VERSION`: App-Version auf `3.1.0` erhöht.
-- `config/legal/datenschutz.html`: von gitignored auf versioniert umgestellt, damit die Datenschutzerklärung per `git pull` ausgeliefert wird; §7 und §9 um den BRouter-Routenlink samt Standortbestimmung und Übergabe des Startpunkts ergänzt.
+- `config/legal/datenschutz.html` und `config/legal/impressum.html`: von gitignored auf versioniert umgestellt, damit beide Rechtsseiten per `git pull` ausgeliefert werden; Datenschutztext um BRouter-Routenlink samt Standortbestimmung ergänzt.
 - `config/impressum.json` (lokal, gitignored): `updated` auf `2026-11-28` gesetzt.
-- `.gitignore`: `config/legal/datenschutz.html` wieder aufgenommen.
-- `README.md`, `docs/upgrade-3.0-legal.md`: Datenschutzdatei als versioniert dokumentiert; Impressum und Impressum-Daten bleiben lokal.
+- `.gitignore`: `config/legal/datenschutz.html` und `config/legal/impressum.html` wieder aufgenommen.
+- `README.md`, `docs/upgrade-3.0-legal.md`: beide HTML-Rechtsseiten als versioniert dokumentiert; nur die Impressum-Daten bleiben lokal.
 - `DOKUMENTATION.md`: Popup-Link, Avatar-Link, Link-Stil, Datenschutz-/Gitignore-Hinweise, Dateiliste und Cache-Version aktualisiert.
 
 ### 28.11.2026 (Branch `chore/legal-sample-example`)
