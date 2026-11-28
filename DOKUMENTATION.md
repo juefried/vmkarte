@@ -1457,6 +1457,7 @@ Die früheren Nominatim-Korrekturen (User-Agent, Timeout, Negativ-Cache) bleiben
 - `tests/frontend/brouter.test.js`: Unit-Tests für URL-Aufbau, Koordinatenreihenfolge, Startpunkt und Validierung.
 - `tests/browser/phase9-cdp.mjs`: Cache-Prüfung auf `v27` und Regressionstests für Sichtbarkeit und Startpunkt des BRouter-Links.
 - `docker/webserver/www_data/VERSION`: App-Version auf `3.1.0` erhöht.
+- `config/legal/datenschutz.html` und `config/impressum.json` (lokal, gitignored): §7 und §9 um den BRouter-Routenlink samt Übergabe des Sitzungsstandorts ergänzt; Stand auf `2026-11-28` aktualisiert.
 - `DOKUMENTATION.md`: Popup-Link, Dateiliste und Cache-Version aktualisiert.
 
 ### 28.11.2026 (Branch `chore/legal-sample-example`)
