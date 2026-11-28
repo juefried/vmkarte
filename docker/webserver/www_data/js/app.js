@@ -3,6 +3,7 @@ import { createStatusUi } from './status-ui.js';
 import { validateMembers, parseDataStatus, deriveStatusFromLastModified } from './data.js';
 import { resolveInitialMapState, filterSearchString, FILTER_PARAMS, shouldPersistMapState } from './map-state.js';
 import { HASHTAG_REGEX, HASHTAG_NAME_REGEX } from './hashtags.js';
+import { avatarUrl } from './avatar.js';
 import { collectSearchSuggestions, filterSearchSuggestions } from './search-suggestions.js';
 import { filterMembers, resolveSearchMode } from './search-filter.js';
 import {
@@ -535,6 +536,20 @@ function format_profile_date(value) {
 	return value.slice(0, 10).split('-').reverse().join('.');
 }
 
+// Hide avatars that are missing or cannot be loaded (offline, no profile image).
+function hide_broken_avatar(popup) {
+	const element = popup.getElement();
+	const image = element && element.querySelector('.member-avatar');
+	if (!image)
+		return;
+
+	const remove = () => image.remove();
+	if (image.complete && image.naturalWidth === 0)
+		remove();
+	else
+		image.addEventListener('error', remove, { once: true });
+}
+
 // Fill the suggestion list with search terms from names, vehicles and hashtags.
 function add_search_suggestions() {
 	all_search_suggestions = collectSearchSuggestions(members);
@@ -858,6 +873,7 @@ function add_vmforum_members({ autoFit = false } = {}) {
 			lon: Number(v.lon),
 			radius: Number(v.radius),
 		});
+		const avatar_url = avatarUrl(v.id, 'm');
 		markers.addLayer(
 			L
 			// Add the marker on the member’s address.
@@ -877,12 +893,17 @@ function add_vmforum_members({ autoFit = false } = {}) {
 
 			// Format the popup.
 			.bindPopup(
-				'<a href="https://www.velomobilforum.de/forum/index.php?members/'
+				'<div class="member-header">'
+				+ (avatar_url
+					? '<img class="member-avatar" src="' + html_escape(avatar_url) + '" alt="" width="36" height="36" loading="lazy" />'
+					: '')
+				+ '<div class="member-title"><a href="https://www.velomobilforum.de/forum/index.php?members/'
 				+ v.id
 				+ '/" target="_blank" rel="noopener" title="Mitglieder-Profil im Forum"><b>'
 				+ html_escape(v.name)
 				+ '</b></a>'
-				+ ' <a href="geo:' + v.lat + ',' + v.lon + '" title="Koordinaten, z.B. für BRouter">🌐</a>'
+				+ ' <a href="geo:' + v.lat + ',' + v.lon + '" title="Koordinaten, z.B. für BRouter">🌐</a></div>'
+				+ '</div>'
 				+ (v.vm ? '<br /><b>Velomobil:</b> ' + html_escape(v.vm) : '')
 				+ (v.lr ? '<br /><b>Liegerad:</b> ' + html_escape(v.lr) : '')
 				+ (v.tr ? '<br /><b>Trike:</b> ' + html_escape(v.tr) : '')
@@ -894,6 +915,8 @@ function add_vmforum_members({ autoFit = false } = {}) {
 				+ '">Stand: ' + format_profile_date(v.profile_updated_at) + '</span>',
 				{ 'closeOnEscapeKey': true }	// Seems to be broken.
 				)
+			// Hide missing avatars, e.g. for members without a profile image or when offline.
+			.on('popupopen', e => hide_broken_avatar(e.popup))
 			// Close popup when Escape key is pressed.
 			.on('keydown', e => e.originalEvent.key === 'Escape' && e.target.closePopup() )
 

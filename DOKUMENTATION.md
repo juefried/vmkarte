@@ -336,7 +336,7 @@ Es gibt bewusst kein Fuzzy-Matching. Ähnliche, aber unterschiedliche Modellname
 
 ### 5.6 Frontend `karte.html`
 
-- `karte.html` ist die App-Shell. Styles liegen in `css/app.css`, das JavaScript in `js/app.js` und den Modulen `js/data.js`, `js/storage.js`, `js/status-ui.js`, `js/hashtags.js`, `js/search-suggestions.js`, `js/search-filter.js` und `js/cluster-auto-spiderfy.js`.
+- `karte.html` ist die App-Shell. Styles liegen in `css/app.css`, das JavaScript in `js/app.js` und den Modulen `js/data.js`, `js/avatar.js`, `js/storage.js`, `js/status-ui.js`, `js/hashtags.js`, `js/search-suggestions.js`, `js/search-filter.js` und `js/cluster-auto-spiderfy.js`.
 - Lädt `shared/vmforum_members.json` und `shared/data-status.json`.
 - Speichert den zuletzt geladenen Stand in IndexedDB (`vmkarte`, Store `kv`) und zeigt ihn beim Start sofort an. Ohne lokalen Stand erscheint `Kartendaten werden geladen …`.
 - Gleicht im Hintergrund mit dem Server ab und nutzt ETag/`304`, wenn ein lokaler Stand vorhanden ist. Der manuelle Button `Kartendaten aktualisieren` lädt ohne HTTP-Cache und prüft zusätzlich die App-Version.
@@ -351,7 +351,7 @@ Es gibt bewusst kein Fuzzy-Matching. Ähnliche, aber unterschiedliche Modellname
 - Filtert nach URL-Parametern und Formularfeldern.
 - Das Suchfeld zeigt bei Fokus und leerem Inhalt nur Hashtags; beim Tippen werden Namen, Fahrzeuglabels und Hashtags case-insensitiv gefiltert, häufige Werte zuerst. Die Vorschlagsliste ist auf etwa sechs Zeilen begrenzt, bleibt scrollbar und liegt direkt unter dem Eingabefeld. Scrollen und Wischen auf der Liste bewegen die Karte nicht.
 - Die Suche wird bei Enter oder Fokusverlust angewandt. Jeder nicht-leere Freitext aktiviert dabei zuverlässig den passenden Suchmodus, auch bei Einfügen, Autovervollständigung oder Vorschlag-Auswahl. Ergibt die Suche keine Treffer, werden alle Pins entfernt.
-- Zeigt Name, Velomobil, Liegerad, Trike, Freitext/Hashtags und den Stand der Profildaten im Popup.
+- Zeigt im Popup das Profilbild, sofern vorhanden, sowie Name, Velomobil, Liegerad, Trike, Freitext/Hashtags und den Stand der Profildaten. Die Avatar-URL wird aus der Benutzer-ID abgeleitet und direkt vom Velomobilforum geladen; fehlt das Bild oder besteht keine Verbindung, wird es ausgeblendet.
 - Links zu Forenprofilen öffnen in einem neuen Tab; Hashtag-Links filtern die Karte weiterhin im selben Tab.
 - Hashtags werden aus dem Freitextfeld `other` erkannt: `#`, danach ein Unicode-Buchstabe und mindestens ein weiteres Unicode-Buchstaben-, Ziffern- oder Unterstrichzeichen. Umlaute, Akzente und nicht-lateinische Buchstaben sind erlaubt.
 - Der Stand wird als Datum (`TT.MM.JJJJ`) aus `profile_updated_at` angezeigt; der exakte Zeitstempel steht im Tooltip. Fehlt der Wert, erscheint `Stand: unbekannt`.
@@ -395,7 +395,7 @@ Damit die Karte aktualisiert wird, muss der Cron-Container zwingend nach `/app/s
 ### 5.8 Service Worker und Offline
 
 - `js/app.js` registriert `/service-worker.js` mit Scope `/`.
-- Cache `vmkarte-shell-v24` enthält die App-Shell (`/`, `/karte.html`), CSS/JS, Leaflet, MarkerCluster, `geo-handler.html`, `offline.html`, `js/version.js` und `js/version-check.js`.
+- Cache `vmkarte-shell-v25` enthält die App-Shell (`/`, `/karte.html`), CSS/JS, Leaflet, MarkerCluster, `geo-handler.html`, `offline.html`, `js/version.js` und `js/version-check.js`.
 - Navigationen laufen network-first mit Fallback auf den angeforderten Cache-Eintrag, `/karte.html`, `/` und schließlich `/offline.html`.
 - Statische Assets laufen stale-while-revalidate.
 - `/shared/`, `/login`, `/logout`, `/session-check`, `/_internal/session-check` und `/app-version.json` bleiben network-only. `data-status.json` liegt unter `/shared/` und wird daher nie gecacht.
@@ -429,7 +429,7 @@ Damit die Karte aktualisiert wird, muss der Cron-Container zwingend nach `/app/s
   - `screenshots/screenshot-narrow.png` (390×844, `form_factor: narrow`)
   - Die Screenshots zeigen ausschließlich fiktive Testmarker, keine echten
     Mitgliederdaten.
-- Der Service-Worker-Cache `vmkarte-shell-v24` enthält Manifest, Icons und
+- Der Service-Worker-Cache `vmkarte-shell-v25` enthält Manifest, Icons und
   Screenshots.
 - Chrome-Installability-Check: keine Manifest-, Installability- oder
   Screenshot-Warnungen.
@@ -441,7 +441,7 @@ Damit die Karte aktualisiert wird, muss der Cron-Container zwingend nach `/app/s
 ### 5.10 App-Version und Entwicklungsmodus
 
 - `docker/webserver/www_data/VERSION` ist die gepflegte Versionsquelle
-  (aktuell `3.0.8`).
+  (aktuell `3.0.9`).
 - Das Dockerfile erzeugt beim Build daraus `app-version.json` und
   `js/version.js`; `APP_VERSION` und `BUILD_DATE` können als Build-Args
   überschrieben werden. Ohne Docker gelten die lokalen Dev-Fallbacks `dev`
@@ -1445,6 +1445,18 @@ Die früheren Nominatim-Korrekturen (User-Agent, Timeout, Negativ-Cache) bleiben
 ---
 
 ## 16. Geänderte Dateien
+
+### 28.11.2026 (Branch `feature/member-avatar-popup`)
+
+- `docker/webserver/www_data/js/avatar.js`: leitet Avatar-URLs aus der Benutzer-ID ab und validiert ID sowie Größe.
+- `docker/webserver/www_data/js/app.js`: zeigt das Profilbild im Popup; fehlende oder nicht ladbare Bilder werden ausgeblendet (auch offline).
+- `docker/webserver/www_data/css/app.css`: Layout für den runden Avatar neben dem Namen.
+- `docker/webserver/security-headers.conf`: `img-src` erlaubt das Velomobilforum für direkte Profilbild-Abrufe.
+- `docker/webserver/www_data/service-worker.js`: Cache auf `vmkarte-shell-v25` erhöht, `js/avatar.js` aufgenommen.
+- `tests/frontend/avatar.test.js`: Unit-Tests für Pfadbildung und Validierung.
+- `config/legal/datenschutz.html.sample`: direkter Profilbild-Abruf beim Velomobilforum dokumentiert.
+- `docker/webserver/www_data/VERSION`: App-Version auf `3.0.9` erhöht.
+- `DOKUMENTATION.md`: Popup-Verhalten, Dateiliste, Cache-Version und Versionsstand aktualisiert.
 
 ### 14.11.2026 (Branch `fix/map-auto-spiderfy-single-cluster`)
 

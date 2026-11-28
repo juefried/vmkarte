@@ -137,6 +137,13 @@
   Nutzern angezeigt und nicht öffentlich indexiert.
 </p>
 <p>
+  Hat ein Mitglied ein Profilbild hinterlegt, lädt dein Browser dieses Bild
+  direkt vom Velomobilforum. Dabei werden deine IP-Adresse, der User-Agent und
+  die angeforderte Bilddatei an das Velomobilforum übertragen. Der Karten-Server
+  speichert keine Profilbilder. Ist kein Profilbild vorhanden oder besteht keine
+  Internetverbindung, wird kein Bild angezeigt.
+</p>
+<p>
   Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse an der
   Darstellung der freiwillig im Forum veröffentlichten
   Mitgliederinformationen).
@@ -184,7 +191,7 @@
 <h2>10. Empfänger und Drittlandübermittlung</h2>
 <p>
   Empfänger der Daten sind die Contabo GmbH (Hosting, EU/Luxemburg), das
-  Velomobilforum (Anmeldung und Mitgliederdaten), die OpenStreetMap Foundation
+  Velomobilforum (Anmeldung, Mitgliederdaten und Profilbilder), die OpenStreetMap Foundation
   (Kartenkacheln und Nominatim, Vereinigtes Königreich) und ggf. BRouter
   (Routenplanung). Für das Vereinigte Königreich besteht ein
   Angemessenheitsbeschluss der EU. Eine darüber hinausgehende Übermittlung in
