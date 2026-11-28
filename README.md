@@ -75,13 +75,19 @@ Datenschutzerklärung verlinken. Die persönlichen Betreiberdaten stehen nicht i
 Repository, sondern in `config/impressum.json` (gitignored). Die Texte liegen
 als gemountete HTML-Fragmente unter `config/legal/`.
 
-Vorlagen:
+Beispieldateien:
 
 ```bash
 cp config/impressum.json.sample config/impressum.json
 cp config/legal/impressum.html.sample config/legal/impressum.html
 cp config/legal/datenschutz.html.sample config/legal/datenschutz.html
 ```
+
+Die `.sample`-Dateien sind nur Beispiele bzw. Gerüste. Insbesondere
+`datenschutz.html.sample` ist kein fertiger Rechtstext und muss vor dem
+produktiven Einsatz vollständig an den tatsächlichen Betrieb angepasst und
+rechtlich geprüft werden. Die bearbeiteten Dateien unter `config/legal/`
+bleiben gitignored.
 
 Danach `config/impressum.json` ausfüllen und den Auth-Container mit dem Secret
 `imprint` sowie dem read-only Mount `./config/legal:/app/legal:ro` starten.

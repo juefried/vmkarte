@@ -24,9 +24,9 @@ config/
   impressum.json.sample   # Vorlage
   legal/
     impressum.html        # gemounteter Text, gitignored
-    impressum.html.sample # Vorlage
+    impressum.html.sample # Beispiel/Gerüst
     datenschutz.html
-    datenschutz.html.sample
+    datenschutz.html.sample # Beispiel/Gerüst, kein fertiger Rechtstext
 ```
 
 ## Konfiguration anlegen
@@ -36,6 +36,11 @@ cp config/impressum.json.sample config/impressum.json
 cp config/legal/impressum.html.sample config/legal/impressum.html
 cp config/legal/datenschutz.html.sample config/legal/datenschutz.html
 ```
+
+Die `.sample`-Dateien sind nur Beispiele bzw. Gerüste.
+`datenschutz.html.sample` enthält bewusst keine vollständige
+Datenschutzerklärung. Die kopierte Datei muss vor dem produktiven Einsatz an den
+tatsächlichen Betrieb angepasst und rechtlich geprüft werden.
 
 `config/impressum.json` ausfüllen:
 
