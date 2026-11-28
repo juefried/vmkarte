@@ -13,6 +13,7 @@ from libs.location_mapping_rules_lib import (
     analyze_location_for_country,
     analyze_location_for_postal_code,
     country_code_candidates,
+    extract_reference_place,
     order_country_codes,
     prepare_location,
 )
@@ -267,13 +268,21 @@ def _request_precision_candidates(variant, params, countrycodes, use_cache=True)
     return data
 
 
-def query_nominatim_precision(location, place_name, postal_code, countrycodes, use_cache=True):
+def query_nominatim_precision(
+    location,
+    place_name,
+    postal_code,
+    countrycodes,
+    use_cache=True,
+    reference_point=None,
+):
     """
     Tries structured query variants and returns the best matching candidate.
 
     The most specific variant is tried first. As soon as it yields a preferred
     result (a settlement when a place name is known, a postal code area when only
-    a postal code is known), no further requests are made.
+    a postal code is known), no further requests are made. An optional reference
+    point resolves same-named places in favour of the nearby one.
 
     Returns:
         tuple: (candidate dict or None, variant name or None)
@@ -285,14 +294,20 @@ def query_nominatim_precision(location, place_name, postal_code, countrycodes, u
         data = _request_precision_candidates(
             variant, params, countrycodes, use_cache=use_cache
         )
-        candidate = rank_nominatim_candidates(data, place_name, postal_code)
+        candidate = rank_nominatim_candidates(
+            data, place_name, postal_code, reference_point
+        )
         if candidate is None:
             continue
 
         if (
             best_candidate is None
-            or candidate_sort_key(candidate, place_name, postal_code)
-            < candidate_sort_key(best_candidate, place_name, postal_code)
+            or candidate_sort_key(
+                candidate, place_name, postal_code, reference_point
+            )
+            < candidate_sort_key(
+                best_candidate, place_name, postal_code, reference_point
+            )
         ):
             best_candidate = candidate
             best_variant = variant
@@ -375,12 +390,32 @@ def examine_locations(
 
         postal_code = None  # Initialize variable to store postal code
         country_code = None  # Initialize variable to store country code
+        reference_point = None
 
         if location:
             if not use_nominatim_cache:
                 print(
                     f"Nominatim cache bypassed for {member.get('name', uid)} ({uid})"
                 )
+
+            reference_place = extract_reference_place(location)
+            if reference_place:
+                for cc_try in country_code_candidates(None, None):
+                    reference = query_nominatim(
+                        reference_place,
+                        cc_try,
+                        use_cache=use_nominatim_cache,
+                    )
+                    if reference and reference.get('lat') and reference.get('lon'):
+                        try:
+                            reference_point = (
+                                float(reference['lat']),
+                                float(reference['lon']),
+                            )
+                        except (TypeError, ValueError):
+                            reference_point = None
+                        if reference_point:
+                            break
 
             country_code = analyze_location_for_country(location)  # Analyze location for country code
             postal_code = analyze_location_for_postal_code(location)  # Analyze location for postal code
@@ -411,6 +446,7 @@ def examine_locations(
                         precision_postal_code,
                         cc_try,
                         use_cache=use_nominatim_cache,
+                        reference_point=reference_point,
                     )
                     if candidate is None:
                         continue
